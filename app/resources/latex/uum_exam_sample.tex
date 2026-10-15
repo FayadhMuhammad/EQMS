@@ -1,0 +1,273 @@
+%% =====================================================================
+%% EQMS reference skeleton: reproduces the UUM STIWK2124 paper layout.
+%% Compile TWICE:  pdflatex -no-shell-escape -interaction=nonstopmode uum_exam_sample.tex
+%% Optional: put a uum_logo.png next to this file (otherwise a placeholder box prints).
+%%
+%% HOW THIS MAPS TO THE SYSTEM
+%%   PART A  PACKAGES + LAYOUT   <- from templates table (margins, font, size, header/footer)
+%%   PART B  DATA MACROS         <- from exam_papers / courses / computed counts
+%%   PART C  COMPONENT MACROS    <- fixed in PaperCompiler (how a question looks)
+%%   PART D  COVER               <- from templates.cover_json bands
+%%   PART E  BODY                <- from sections / questions / parts (converted HTML)
+%% RULE: question text is NEVER passed as a macro argument, because code
+%% blocks (lstlisting) cannot live inside arguments. Macros only START an
+%% item; the text follows it. The compiler emits them in sequence.
+%% =====================================================================
+\documentclass[12pt,a4paper]{article}
+
+%% ---------------- PART A: packages + layout (template-driven) --------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{textcomp}
+\usepackage[scaled=0.92]{helvet}      % template.font_package = helvetica
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{courier}                  % monospace for code
+\usepackage[a4paper,left=2.5cm,right=2.1cm,top=2.5cm,bottom=2.5cm,
+            headheight=15pt,headsep=0.8cm,footskip=1cm]{geometry}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{listings}
+\usepackage{lastpage}
+\usepackage{fancyhdr}
+fancy}
+\fancyhf{}
+\fancyhead[L]{\textit{\CourseCode\ \CourseName}}
+\fancyhead[C]{}
+\fancyhead[R]{}
+\fancyfoot[L]{}
+\fancyfoot[C]{\thepage}
+\fancyfoot[R]{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Code box (template/compiler setting)
+\lstset{basicstyle=\ttfamily\small,frame=single,breaklines=true,
+        columns=fixed,keepspaces=true,showstringspaces=false,upquote=true,  % upquote = straight quotes in code
+        xleftmargin=1cm,xrightmargin=0pt,aboveskip=1.2ex,belowskip=1.2ex}
+
+%% ---------------- PART B: data macros (from the database) ------------
+\newcommand{\CourseCode}{STIWK2124}
+\newcommand{\CourseName}{Web Engineering}     % stored in Title Case; cover uppercases it
+\newcommand{\ExamType}{FINAL EXAMINATION}
+\newcommand{\SemesterName}{FIRST SEMESTER}
+\newcommand{\SessionYear}{2025/2026}
+\newcommand{\ExamDate}{5 FEBRUARY 2026 (THURSDAY)}
+\newcommand{\ExamTime}{2.30 P.M. -- 5.00 P.M. (2 \textonehalf{} HOURS)}
+\newcommand{\Venue}{TE}
+\newcommand{\SectionTitle}{STRUCTURED QUESTIONS}
+\newcommand{\SectionMarks}{33}                % PHP: sum of all part/question marks
+\newcommand{\SectionInstruction}{Answer ALL questions in the space provided.}
+% Computed by the system. PHP turns numbers into words (no intl needed).
+\newcommand{\QuestionCount}{6}
+\newcommand{\QuestionCountWords}{SIX}
+\newcommand{\PageCount}{6}                    % read from LastPage in .aux after pass 1
+\newcommand{\PageCountWords}{SIX}
+
+% Body page count: after pass 1, PHP reads the 2nd value of \newlabel{LastPage} in the .aux
+% (e.g. {{}{7}{}{}{}} = 7 body pages, cover excluded) and writes it into \PageCount above.
+
+%% ---------------- PART C: component macros (fixed in compiler) -------
+\newcommand{\cbox}{\fbox{\rule{0pt}{0.65cm}\rule{0.5cm}{0pt}}}    % one empty box
+\newcommand{\Marks}[1]{\par\nopagebreak\noindent\hfill
+  \textbf{(#1~\ifnum#1=1 mark\else marks\fi)}\par}
+\newcommand{\AnswerSpace}[1]{\par\noindent\rule{0pt}{#1}\par}      % rigid blank space
+
+% Start of a numbered question. Optional arg = answer space that must stay with it.
+\newcommand{\QStart}[2][0cm]{\par\Needspace{\dimexpr#1+4\baselineskip\relax}%
+  \vspace{1.4ex}\noindent\hangindent=1cm \hangafter=1 \makebox[1cm][l]{#2.}}
+% Start of a lettered part.
+\newcommand{\PStart}[2][0cm]{\par\Needspace{\dimexpr#1+3\baselineskip\relax}%
+  \vspace{1ex}\noindent\hspace*{1cm}\hangindent=2cm \hangafter=1 \makebox[1cm][l]{#2)}}
+
+% Cover bands: all inside one frame, separated by horizontal rules.
+\newlength{\coverw}
+\newcommand{\band}[1]{\par\vspace{2mm}\hspace*{4mm}%
+  \begin{minipage}{\dimexpr\coverw-8mm\relax}#1\end{minipage}\par\vspace{2mm}\hrule}
+\newcommand{\lastband}[1]{\par\vspace{2mm}\hspace*{4mm}%
+  \begin{minipage}{\dimexpr\coverw-8mm\relax}#1\end{minipage}\par\vspace{2mm}}
+
+\begin{document}
+
+%% ---------------- PART D: COVER (no header/footer, unnumbered) -------
+\thispagestyle{empty}
+\pagenumbering{gobble}
+\setlength{\coverw}{\dimexpr\textwidth-2\fboxrule\relax}
+\hyphenpenalty=10000 \exhyphenpenalty=10000   % never hyphenate cover text
+
+% TEMPLATE-COVER-topBanner-BEGIN
+{\Large\bfseries \CourseCode\quad CONFIDENTIAL\par}
+\vspace{4mm}
+% TEMPLATE-COVER-topBanner-END
+
+\setlength{\fboxsep}{0pt}
+\noindent\fbox{\parbox{\coverw}{%
+  % TEMPLATE-COVER-logo-BEGIN
+  \band{\centering
+      \IfFileExists{uum_logo.png}%
+  {\includegraphics[height=3.0cm,keepaspectratio]{uum_logo}}%
+  {\fbox{\parbox[c][3.0cm][c]{8cm}{\centering\bfseries LOGO PLACEHOLDER\\(uum_logo.png)}}}}
+  % TEMPLATE-COVER-logo-END
+  % TEMPLATE-COVER-titleLines-BEGIN
+  \band{\centering\Large\bfseries \ExamType\\ \SemesterName\ \SessionYear\ SESSION}
+  % TEMPLATE-COVER-titleLines-END
+  % TEMPLATE-COVER-infoTable-BEGIN
+  \band{\large
+    \begin{tabular}{@{}l@{\hspace{3mm}}c@{\hspace{3mm}}l@{}}
+      \textbf{COURSE CODE/NAME} & \textbf{:} & \textbf{\CourseCode\ / \MakeUppercase{\CourseName}}\\[2.5mm]
+      \textbf{DATE}  & \textbf{:} & \textbf{\ExamDate}\\[2.5mm]
+      \textbf{TIME}  & \textbf{:} & \textbf{\ExamTime}\\[2.5mm]
+      \textbf{VENUE} & \textbf{:} & \textbf{\Venue}
+    \end{tabular}}
+  % TEMPLATE-COVER-infoTable-END
+  % TEMPLATE-COVER-instructions-BEGIN
+  \band{\textbf{INSTRUCTIONS :}\par\vspace{2mm}
+    % TEMPLATE-INSTRUCTIONS-BEGIN
+    \begin{enumerate}[leftmargin=8mm,itemsep=2mm]
+      \item This examination paper has \textbf{\QuestionCountWords\ (\QuestionCount) questions}
+            in \textbf{\PageCountWords\ (\PageCount) printed pages} excluding the cover page.
+      \item Answer \textbf{ALL} questions in the space provided.
+      \item You are \textbf{NOT ALLOWED} to remove the examination paper from the examination hall.
+      \item Candidates are subject to the \textbf{UUM ACADEMIC DISHONESTY REGULATION PROCEDURES.}
+    \end{enumerate}
+    % TEMPLATE-INSTRUCTIONS-END
+    \vspace{3mm}}
+  % TEMPLATE-COVER-instructions-END
+  % TEMPLATE-COVER-candidateBlock-BEGIN
+  \band{%
+    \textbf{MATRIC NO.:}\ \underline{\hspace{5.2cm}}\hfill \cbox\cbox\cbox\cbox\cbox\cbox\cbox\par
+    \hspace*{3.2cm}\textbf{(in words)}\hfill\textbf{(in numbers)}\hspace*{1cm}\par\vspace{3mm}
+    \textbf{IDENTIFICATION CARD NO.:}\ \cbox\cbox\cbox\cbox\cbox\cbox\ \ \cbox\cbox\ \ \cbox\cbox\cbox\cbox\par\vspace{3mm}
+    \textbf{LECTURER NAME:}\ \underline{\hspace{7cm}}\par\vspace{3mm}
+    \textbf{GROUP:}\ \fbox{\rule{0pt}{0.8cm}\rule{1.2cm}{0pt}}\hfill
+    \textbf{TABLE NO.:}\ \cbox\cbox\cbox\cbox}
+  % TEMPLATE-COVER-candidateBlock-END
+  % TEMPLATE-COVER-notice-BEGIN
+  \lastband{\centering\Large\bfseries DO NOT OPEN THIS EXAMINATION PAPER UNTIL INSTRUCTED}
+  % TEMPLATE-COVER-notice-END
+}}
+
+% TEMPLATE-COVER-bottomBanner-BEGIN
+\vspace{3mm}
+{\centering\LARGE\bfseries CONFIDENTIAL\par}
+% TEMPLATE-COVER-bottomBanner-END
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{1.1}
+
+% Inside pages: header = course code + name (italic), footer = centred page number.
+\pagestyle{
+
+%% ---------------- PART E: BODY (numbering restarts at 1) -------------
+\clearpage
+\pagenumbering{arabic}
+
+{\bfseries \SectionTitle\ (\SectionMarks\ MARKS)\par
+ INSTRUCTION: \SectionInstruction\par}
+
+% --- Question 1: no parts, marks + answer space on the question -------
+\QStart[7.5cm]{1}Define the main purpose of Postman in web development and describe how it is
+used to test API endpoints.
+\Marks{3}
+\AnswerSpace{7.5cm}
+
+% --- Question 2 ---------------------------------------------------------
+\QStart[10cm]{2}Define what Mockito is and describe \textbf{THREE (3)} reasons why developers use
+Mockito.
+\Marks{4}
+\AnswerSpace{10cm}
+
+% --- Question 3: en dashes come from the converter as "--" -------------
+\QStart[17.5cm]{3}Explain the responsibilities of each component of the Model--View--Controller
+(MVC) design pattern. Provide \textbf{ONE (1)} real-world example of how MVC is applied in a
+modern web application.
+\Marks{7}
+\AnswerSpace{17.5cm}
+
+% --- Question 4: stem + lettered parts, each with its own marks --------
+\QStart[7cm]{4}Git is a widely used version control system that supports efficient code management
+in software development.
+
+\PStart[5cm]{a}Explain the concept of branching in Git.
+\Marks{2}
+\AnswerSpace{5cm}
+
+\PStart[5cm]{b}Describe why developers use branches.
+\Marks{2}
+\AnswerSpace{5cm}
+
+\PStart[5cm]{c}How the merge process works.
+\Marks{2}
+\AnswerSpace{5cm}
+
+\PStart[2.5cm]{d}Based on your explanation in (c), provide \textbf{ONE (1)} example of a merge process.
+\Marks{1}
+\AnswerSpace{2.5cm}
+
+% --- Question 5: stem + CODE BOX + parts (code boxes are environments) --
+\QStart{5}The Table \texttt{user} shown below stores user information in a web application.
+Based on the structure of this table, write the SQL command for the following tasks.
+
+\begin{lstlisting}
+CREATE TABLE user (
+  user_id        BIGINT PRIMARY KEY AUTO_INCREMENT,
+  email          VARCHAR(255) NOT NULL UNIQUE,
+  password_hash  VARCHAR(255) NOT NULL,
+  first_name     VARCHAR(100),
+  last_name      VARCHAR(100),
+  affiliation    VARCHAR(255),
+  country        VARCHAR(100),
+  category       VARCHAR(32) NOT NULL DEFAULT 'other',
+  orcid          VARCHAR(50),
+  CHECK (category IN ('student','academic','staff','other'))
+) ENGINE=InnoDB;
+\end{lstlisting}
+
+\PStart[7.5cm]{a}Insert a new academic user with the following details:
+
+\begin{lstlisting}[xleftmargin=2cm]
+email: ali@uum.edu.my
+password_hash: 'hash123'
+first_name: Ali
+last_name: Bakar
+affiliation: Universiti Utara Malaysia
+country: Malaysia
+category: academic
+orcid: 0000-0002-1234-5678
+\end{lstlisting}
+\Marks{3}
+\AnswerSpace{7.5cm}
+
+\PStart[5cm]{b}Retrieve the \texttt{email}, \texttt{first\_name}, \texttt{last\_name}, and
+\texttt{country} of all users whose category is \texttt{'student'}.
+\Marks{2}
+\AnswerSpace{5cm}
+
+\PStart[5cm]{c}Update all users from \texttt{country = 'Malaysia'} with
+\texttt{category = 'other'} so that their category becomes \texttt{'staff'}.
+\Marks{2}
+\AnswerSpace{5cm}
+
+% --- Question 6: stem + HTML code box, no parts -------------------------
+\QStart[5cm]{6}You are given the following HTML snippet used to design a simple webpage.
+
+\begin{lstlisting}
+<div>
+<h1>My Page</h1>
+<p style="font-size:12px;color:red;">Welcome to my website</p>
+<div>
+<p>This is some text</p>
+</div>
+<b>Click here</b>
+</div>
+\end{lstlisting}
+
+Evaluate the quality of the HTML code above. \textbf{List FIVE (5)} weaknesses found in the HTML
+structure, styling or coding practices.
+\Marks{5}
+\AnswerSpace{5cm}
+
+\par\vspace{1cm}
+\begin{center}\bfseries END OF QUESTIONS\end{center}
+
+\end{document}

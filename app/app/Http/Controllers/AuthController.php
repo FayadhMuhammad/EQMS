@@ -1,0 +1,477 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PersonalSetting;
+use App\Models\Role;
+use App\Models\RoleAssignment;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Laravel\Socialite\Facades\Socialite;
+use Illuminate\Auth\Events\PasswordReset;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+
+class AuthController extends Controller
+{
+    public function showLanding(Request $request): Response|RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user?->isActive()) {
+            return redirect()->route($this->landingRoute($user));
+        }
+
+        if (! $request->header('X-Inertia')) {
+            return redirect()
+                ->away(rtrim((string) config('app.url'), '/'))
+                ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+        }
+
+        return Inertia::render('Landing');
+    }
+
+    /**
+     * Display the login view.
+     */
+    public function showLogin(Request $request): Response|RedirectResponse
+    {
+        if ($redirect = $this->redirectBrowserToFrontend($request)) {
+            return $redirect;
+        }
+
+        if (Auth::check() && Auth::user()?->isActive()) {
+            return redirect()->route($this->landingRoute(Auth::user()));
+        }
+
+        return Inertia::render('Auth/Login');
+    }
+
+    /**
+     * Handle an authentication attempt.
+     */
+    public function login(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'username' => ['required_without:email', 'string'],
+            'email' => ['required_without:username', 'string'],
+            'password' => ['required', 'string'],
+            'role' => ['nullable', 'string', 'in:admin,lecturer'],
+            'remember' => ['nullable', 'boolean'],
+        ]);
+
+        $login = $request->input('username') ?? $request->input('email');
+        $throttleKey = Str::transliterate(Str::lower($login) . '|' . $request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            throw ValidationException::withMessages([
+                'username' => trans('auth.throttle', [
+                    'seconds' => $seconds,
+                    'minutes' => ceil($seconds / 60),
+                ]),
+            ]);
+        }
+
+        $normalizedLogin = Str::lower($login);
+        $user = User::whereRaw('LOWER(name) = ?', [$normalizedLogin])
+            ->orWhereRaw('LOWER(email) = ?', [$normalizedLogin])
+            ->first();
+
+        if (! $user || ! Hash::check($request->input('password'), $user->password)) {
+            RateLimiter::hit($throttleKey);
+
+            throw ValidationException::withMessages([
+                'username' => 'The provided credentials do not match our records.',
+            ]);
+        }
+
+        $requestedRole = $request->input('role');
+
+        if ($requestedRole && ! $user->hasRole($requestedRole)) {
+            RateLimiter::hit($throttleKey);
+
+            throw ValidationException::withMessages([
+                'username' => 'The provided credentials do not match our records.',
+            ]);
+        }
+
+        if (! $user->isActive()) {
+            RateLimiter::hit($throttleKey);
+
+            throw ValidationException::withMessages([
+                'username' => 'Your account is pending activation or has been suspended. Please contact an administrator.',
+            ]);
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        Auth::login($user, $request->boolean('remember'));
+
+        $request->session()->regenerate();
+
+        return redirect()->route($this->landingRoute($user, $requestedRole));
+    }
+
+    /**
+     * Log the user out of the application.
+     */
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
+    }
+
+    public function showForgotPassword(Request $request): Response|RedirectResponse
+    {
+        if ($redirect = $this->redirectBrowserToFrontend($request)) {
+            return $redirect;
+        }
+
+        return Inertia::render('Auth/ForgotPassword');
+    }
+
+    public function sendPasswordResetLink(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'username' => ['required', 'string', 'min:3', 'max:255'],
+            'email' => ['required', 'email'],
+        ]);
+
+        $user = User::query()
+            ->where('name', $validated['username'])
+            ->where('email', $validated['email'])
+            ->first();
+
+        if (! $user) {
+            Log::info('Password reset request not eligible.', ['outcome' => 'account_mismatch']);
+        } else {
+            try {
+                $result = Password::sendResetLink(['email' => $validated['email']]);
+            } catch (TransportExceptionInterface $exception) {
+                Password::broker()->deleteToken($user);
+
+                Log::warning('Password reset email transport failed.', [
+                    'exception' => $exception::class,
+                ]);
+
+                throw $exception;
+            }
+
+            $outcome = match ($result) {
+                Password::RESET_LINK_SENT => 'notification_dispatched',
+                Password::RESET_THROTTLED => 'broker_throttled',
+                Password::INVALID_USER => 'broker_user_not_found',
+                default => 'broker_' . Str::snake($result),
+            };
+
+            Log::info('Password reset broker result.', ['outcome' => $outcome]);
+        }
+
+        return redirect()->route('password.request')->with(
+            'status',
+            'If the account exists, a reset link will be sent shortly. Please wait 60 seconds before trying again.'
+        );
+    }
+
+    public function showResetPassword(Request $request, string $token): Response|RedirectResponse
+    {
+        if ($redirect = $this->redirectBrowserToFrontend($request)) {
+            return $redirect;
+        }
+
+        return Inertia::render('Auth/ResetPassword', [
+            'token' => $token,
+            'email' => (string) $request->query('email', ''),
+        ]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = Password::reset($validated, function (User $user, string $password): void {
+            $user->forceFill([
+                'password' => Hash::make($password),
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            event(new PasswordReset($user));
+        });
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return back()->withErrors([
+                'email' => __($status),
+            ]);
+        }
+
+        return redirect()->route('login')->with(
+            'status',
+            'Your password has been reset. You can now sign in with your new password.'
+        );
+    }
+
+    /**
+     * Display the lecturer registration view.
+     */
+    public function showRegister(Request $request): Response|RedirectResponse
+    {
+        if ($redirect = $this->redirectBrowserToFrontend($request)) {
+            return $redirect;
+        }
+
+        if (Auth::check() && Auth::user()?->isActive()) {
+            return redirect()->route($this->landingRoute(Auth::user()));
+        }
+
+        return Inertia::render('Auth/Register');
+    }
+
+    /**
+     * Handle a lecturer self-registration request.
+     */
+    public function register(Request $request): RedirectResponse
+    {
+        if ($request->filled('role') && strtolower((string) $request->input('role')) !== 'lecturer') {
+            throw ValidationException::withMessages([
+                'role' => 'Public self-registration is restricted to Lecturers only. Admin and Moderator accounts cannot be self-registered.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'username' => ['required', 'string', 'min:3', 'max:255', 'unique:users,name'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        DB::transaction(function () use ($validated): void {
+            $user = User::create([
+                'name' => $validated['username'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
+                'status' => 'active',
+            ]);
+
+            $lecturerRole = Role::firstOrCreate(
+                ['name' => 'lecturer'],
+                [
+                    'display_name' => 'Lecturer',
+                    'description' => 'Course lecturer',
+                ]
+            );
+
+            RoleAssignment::create([
+                'user_id' => $user->id,
+                'role_id' => $lecturerRole->id,
+            ]);
+
+            PersonalSetting::create([
+                'user_id' => $user->id,
+            ]);
+        });
+
+        return redirect()->route('login')->with(
+            'status',
+            'Lecturer account created successfully. You may now sign in.'
+        );
+    }
+
+    public function redirectToGoogle(Request $request): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
+    {
+        return $this->startGoogleAuthentication($request, 'login');
+    }
+
+    public function redirectToGoogleRegistration(Request $request): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
+    {
+        return $this->startGoogleAuthentication($request, 'register');
+    }
+
+    public function handleGoogleCallback(Request $request): RedirectResponse
+    {
+        $intent = $request->session()->pull('google_auth_intent', 'login');
+        $fallbackRoute = $intent === 'register' ? 'register' : 'login';
+
+        if ($request->query('error')) {
+            return redirect()->route($fallbackRoute)->with(
+                'error',
+                'Google authentication was cancelled or could not be completed.'
+            );
+        }
+
+        $googleUser = Socialite::driver('google')->user();
+        $googleId = trim((string) $googleUser->getId());
+        $email = Str::lower(trim((string) $googleUser->getEmail()));
+        $emailVerified = filter_var(
+            $googleUser->user['email_verified'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        if ($googleId === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || ! $emailVerified) {
+            return redirect()->route($fallbackRoute)->with(
+                'error',
+                'Google did not provide a verified email address. No account was created or signed in.'
+            );
+        }
+
+        [$user, $created] = DB::transaction(function () use ($googleId, $email, $googleUser): array {
+            $user = User::query()->where('google_id', $googleId)->first();
+
+            if (! $user) {
+                $user = User::query()->where('email', $email)->first();
+
+                if ($user && $user->google_id && ! hash_equals($user->google_id, $googleId)) {
+                    return [null, false];
+                }
+
+                if ($user && ! $user->isActive()) {
+                    return [null, false];
+                }
+
+                if ($user) {
+                    $user->forceFill([
+                        'google_id' => $googleId,
+                        'email_verified_at' => $user->email_verified_at ?? now(),
+                    ])->save();
+                } else {
+                    $name = trim((string) $googleUser->getName());
+                    $name = $name !== '' ? $name : Str::before($email, '@');
+
+                    $user = User::create([
+                        'name' => $name,
+                        'email' => $email,
+                        'google_id' => $googleId,
+                        'password' => Hash::make(Str::random(64)),
+                        'status' => 'active',
+                    ]);
+                    $user->forceFill(['email_verified_at' => now()])->save();
+
+                    $lecturerRole = Role::firstOrCreate(
+                        ['name' => 'lecturer'],
+                        [
+                            'display_name' => 'Lecturer',
+                            'description' => 'Course lecturer',
+                        ]
+                    );
+
+                    RoleAssignment::create([
+                        'user_id' => $user->id,
+                        'role_id' => $lecturerRole->id,
+                    ]);
+
+                    PersonalSetting::create(['user_id' => $user->id]);
+
+                    return [$user, true];
+                }
+            }
+
+            if ($user->isActive() && ! $user->roles()->exists()) {
+                $lecturerRole = Role::firstOrCreate(
+                    ['name' => 'lecturer'],
+                    [
+                        'display_name' => 'Lecturer',
+                        'description' => 'Course lecturer',
+                    ]
+                );
+
+                RoleAssignment::create([
+                    'user_id' => $user->id,
+                    'role_id' => $lecturerRole->id,
+                ]);
+            }
+
+            return [$user, false];
+        });
+
+        if (! $user) {
+            return redirect()->route($fallbackRoute)->with(
+                'error',
+                'This Google account cannot be linked to an existing account. Contact an administrator for assistance.'
+            );
+        }
+
+        if (! $user->isActive()) {
+            return redirect()->route($fallbackRoute)->with(
+                'error',
+                'Your account is not active. Please contact an administrator.'
+            );
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        $response = redirect()->route($this->landingRoute($user));
+
+        if ($created) {
+            $response->with('status', 'Your Google account was registered as a Lecturer.');
+        }
+
+        return $response;
+    }
+
+    private function redirectBrowserToFrontend(Request $request): ?RedirectResponse
+    {
+        if ($request->header('X-Inertia')) {
+            return null;
+        }
+
+        return redirect()
+            ->away(rtrim((string) config('app.url'), '/') . $request->getRequestUri())
+            ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    private function landingRoute(User $user, ?string $requestedRole = null): string
+    {
+        if ($requestedRole === 'admin') {
+            return 'admin.dashboard';
+        }
+
+        if ($requestedRole === 'lecturer') {
+            return 'lecturer.questions.index';
+        }
+
+        if ($user->isAdmin()) {
+            return 'admin.dashboard';
+        }
+
+        return $user->isLecturer() ? 'lecturer.questions.index' : 'welcome';
+    }
+
+    private function startGoogleAuthentication(
+        Request $request,
+        string $intent
+    ): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse {
+        if (! config('services.google.client_id') || ! config('services.google.client_secret')) {
+            return redirect()->route($intent === 'register' ? 'register' : 'login')->with(
+                'error',
+                'Google sign-in is not configured yet. Please contact an administrator.'
+            );
+        }
+
+        $request->session()->put('google_auth_intent', $intent);
+
+        return Socialite::driver('google')
+            ->scopes(['openid', 'email', 'profile'])
+            ->with(['prompt' => 'select_account'])
+            ->redirect();
+    }
+}

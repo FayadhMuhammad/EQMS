@@ -1,0 +1,44 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies
+**/node_modules/
+**/vendor/
+
+# Frontend build output
+**/.next/
+**/.next-preview/
+**/out/
+
+# Laravel generated files and local runtime data
+app/public/build/
+app/public/hot
+app/public/storage/
+app/storage/*.key
+app/storage/app/
+app/storage/framework/
+app/storage/logs/
+app/storage/pail/
+app/bootstrap/cache/*
+!app/bootstrap/cache/.gitignore
+
+# Local databases and caches
+**/*.sqlite
+**/*.sqlite-*
+**/.phpunit.result.cache
+**/npm-debug.log*
+**/yarn-error.log*
+
+# IDE and OS files
+**/.idea/
+**/.vscode/
+**/.fleet/
+**/.nova/
+**/.zed/
+.DS_Store
+Thumbs.db

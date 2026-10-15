@@ -1,0 +1,43 @@
+\newlength{\eqmscoverwidth}
+\newcount\eqmsanswerline
+\makeatletter
+\newcommand{\AnswerBlank}[1]{\par\noindent\rule{\z@}{#1cm}\par}
+\newcommand{\CandidateBox}[1]{%
+  \begingroup\setlength{\fboxrule}{0.6pt}%
+  \fbox{\rule{0pt}{0.65cm}\rule{#1}{0pt}}%
+  \endgroup}
+\makeatother
+
+% The fixed millimetre spacing and inner padding form the cover-frame geometry.
+\newcommand{\CoverBand}[1]{%
+  \par\vspace{2mm}\hspace*{4mm}%
+  \begin{minipage}{\dimexpr\eqmscoverwidth-8mm\relax}#1\end{minipage}%
+  \par\vspace{2mm}\hrule height 1.5pt}
+\newcommand{\CoverLastBand}[1]{%
+  \par\vspace{9mm}\hspace*{4mm}%
+  \begin{minipage}{\dimexpr\eqmscoverwidth-8mm\relax}#1\end{minipage}%
+  \par\vspace{9mm}}
+\newcommand{\CoverNotice}[2]{%
+  \begin{minipage}{\linewidth}\centering\Large\bfseries #1\\#2\end{minipage}}
+\newcommand{\CoverFrame}[1]{%
+  \fbox{#1}}
+
+\newcommand{\QuestionStart}[4]{%
+  \par\vspace{#2mm}%
+  \ifnum#3=1\Needspace{\dimexpr#4cm+\baselineskip\relax}\fi%
+  \begingroup\raggedright\noindent#1\quad}
+\newcommand{\QuestionTextEnd}{\par\endgroup}
+\newcommand{\EndOfQuestions}{%
+  \par\vspace*{\fill}%
+  \begin{center}\textbf{END OF QUESTION}\end{center}%
+  \nopagebreak}
+\newcommand{\PartStart}[2]{%
+  \par\vspace{#2mm}\begingroup\raggedright\noindent\quad#1\quad}
+\newcommand{\PartTextEnd}{\par\endgroup}
+\newcommand{\QuestionMarks}[1]{\par\nopagebreak\noindent\hfill\textbf{(#1)}\par}
+\newcommand{\AnswerLines}[2]{%
+  \par\begingroup\eqmsanswerline=0%
+  \loop\ifnum\eqmsanswerline<#1%
+    \advance\eqmsanswerline by 1%
+    \par\vspace{#2mm}\hrule%
+  \repeat\endgroup}

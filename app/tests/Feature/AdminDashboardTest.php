@@ -1,0 +1,162 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Clo;
+use App\Models\Course;
+use App\Models\Examination;
+use App\Models\ExaminationRevision;
+use App\Models\GeneratedArtifact;
+use App\Models\RenderRequest;
+use App\Models\Role;
+use App\Models\RoleAssignment;
+use App\Models\TemplateDefinition;
+use App\Models\TemplateVersion;
+use App\Models\Topic;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class AdminDashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private User $lecturer;
+    private Course $course;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Administrator']);
+        $lecturerRole = Role::firstOrCreate(['name' => 'lecturer'], ['display_name' => 'Lecturer']);
+        $this->admin = $this->createUser('dashboardadmin', 'dashboard.admin@example.edu', $adminRole->id);
+        $this->lecturer = $this->createUser('dashboardlecturer', 'dashboard.lecturer@example.edu', $lecturerRole->id);
+        $this->course = Course::create(['code' => 'DASH101', 'title' => 'Dashboard Course']);
+        Topic::create(['course_id' => $this->course->id, 'name' => 'Dashboard Topic']);
+        Clo::create(['course_id' => $this->course->id, 'code' => 'CLO1', 'description' => 'Dashboard outcome']);
+    }
+
+    public function test_admin_dashboard_uses_live_summary_and_template_version_data(): void
+    {
+        $definition = TemplateDefinition::create([
+            'code' => 'UUM-EXAM',
+            'name' => 'UUM Final Exam',
+            'created_by' => $this->admin->id,
+        ]);
+        $olderVersion = TemplateVersion::create([
+            'template_definition_id' => $definition->id,
+            'version_number' => 1,
+            'layout_settings_json' => ['template' => 'storage/app/templates/uum_template.tex'],
+            'created_by' => $this->admin->id,
+            'is_approved' => false,
+            'created_at' => '2026-09-21 09:00:00',
+        ]);
+        $currentVersion = TemplateVersion::create([
+            'template_definition_id' => $definition->id,
+            'version_number' => 2,
+            'layout_settings_json' => [
+                'page_size' => 'A4',
+                'font' => 'Helvetica, 12 pt',
+                'answer_space' => '2.5 cm per mark',
+            ],
+            'created_by' => $this->admin->id,
+            'is_approved' => true,
+            'created_at' => '2026-10-05 09:00:00',
+        ]);
+
+        app(\App\Services\QuestionService::class)->createQuestion(
+            ['course_id' => $this->course->id, 'author_id' => $this->lecturer->id],
+            ['prompt_text' => 'Question available to Admin', 'default_marks' => 3],
+        );
+        app(\App\Services\QuestionService::class)->createQuestion(
+            ['course_id' => $this->course->id, 'author_id' => $this->admin->id],
+            ['prompt_text' => 'Admin-authored question not included in paper builder', 'default_marks' => 2],
+        );
+
+        $examination = Examination::create([
+            'course_id' => $this->course->id,
+            'title' => 'Generated final examination',
+            'creator_id' => $this->admin->id,
+            'status' => 'generated',
+        ]);
+        $revision = ExaminationRevision::create([
+            'examination_id' => $examination->id,
+            'revision_number' => 1,
+            'template_version_id' => $olderVersion->id,
+            'created_by' => $this->admin->id,
+            'created_at' => '2026-10-12 12:00:00',
+        ]);
+        $examination->update(['current_revision_id' => $revision->id]);
+        $render = RenderRequest::create([
+            'examination_revision_id' => $revision->id,
+            'template_version_id' => $olderVersion->id,
+            'requested_by' => $this->admin->id,
+            'request_type' => 'final_pdf',
+            'status' => 'completed',
+        ]);
+        $artifact = GeneratedArtifact::create([
+            'render_request_id' => $render->id,
+            'file_path' => 'generated-papers/1/revision-1.pdf',
+            'disk' => 'local',
+            'mime_type' => 'application/pdf',
+            'created_at' => '2026-10-12 12:30:00',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get('/admin/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Dashboard')
+                ->where('summary.templates', 1)
+                ->where('summary.courses', 1)
+                ->where('summary.topics', 1)
+                ->where('summary.clos', 1)
+                ->where('summary.questions', 1)
+                ->where('summary.lecturers', 1)
+                ->where('summary.papersGenerated', 1)
+                ->where('summary.lastGeneratedAt', '2026-10-12 12:30:00')
+                ->where('template.name', 'UUM Final Exam')
+                ->where('template.version', $currentVersion->version_number)
+                ->where('template.status', 'Approved')
+                ->where('template.editor', $this->admin->name)
+                ->where('template.settings.0.label', 'Page Size')
+                ->where('template.settings.1.value', 'Helvetica, 12 pt')
+                ->where('template.previewUrl', null)
+                ->where('template.versions.0.isCurrent', true)
+                ->where(
+                    'template.versions.1.previewUrl',
+                    route('admin.papers.artifacts.download', ['artifact' => $artifact->id, 'inline' => 1]),
+                ));
+    }
+
+    public function test_admin_dashboard_shows_an_empty_template_state_without_creating_template_data(): void
+    {
+        $this->actingAs($this->admin)
+            ->get('/admin/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Dashboard')
+                ->where('summary.templates', 0)
+                ->where('template', null));
+
+        $this->assertDatabaseCount('template_definitions', 0);
+        $this->assertDatabaseCount('template_versions', 0);
+    }
+
+    private function createUser(string $name, string $email, int $roleId): User
+    {
+        $user = User::create([
+            'name' => $name,
+            'email' => $email,
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $user->id, 'role_id' => $roleId]);
+
+        return $user;
+    }
+}
