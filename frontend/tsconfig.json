@@ -18,10 +18,21 @@
         "name": "next"
       }
     ],
+    "typeRoots": ["./node_modules/@types"],
     "paths": {
       "@/*": ["../app/resources/js/*"],
       "@next/*": ["./src/*"],
-      "@inertiajs/react": ["./src/lib/inertia-compat.tsx"]
+      "@inertiajs/react": ["./src/lib/inertia-compat.tsx"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "@radix-ui/react-label": ["./node_modules/@radix-ui/react-label"],
+      "@radix-ui/react-slot": ["./node_modules/@radix-ui/react-slot"],
+      "class-variance-authority": ["./node_modules/class-variance-authority"],
+      "clsx": ["./node_modules/clsx"],
+      "dompurify": ["./node_modules/dompurify"],
+      "tailwind-merge": ["./node_modules/tailwind-merge"]
     }
   },
   "include": ["next-env.d.ts", ".next/types/**/*.ts", "**/*.ts", "**/*.tsx"],
