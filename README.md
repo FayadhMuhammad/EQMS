@@ -60,6 +60,16 @@ flowchart LR
 
 The React page modules under `app/resources/js` are shared with the Next.js frontend through a page adapter. This lets the project keep its Laravel domain logic while serving the deployed UI through Next.js.
 
+### Route map
+
+| Area | Where to look |
+| --- | --- |
+| Sign-in, registration, password recovery, and Google auth | `app/routes/web.php` |
+| Lecturer question and exam-paper workflows | `/lecturer/*` routes in `app/routes/web.php` |
+| Moderator assignments and reviews | `/moderator/*` routes in `app/routes/web.php` |
+| Administrator courses, templates, and paper oversight | `/admin/*` routes in `app/routes/web.php` |
+| Frontend-to-Laravel request proxy | `frontend/src/app/api/laravel/[...path]/route.ts` |
+
 ## Technology
 
 | Layer | Technology |
@@ -154,6 +164,19 @@ XAMPP can provide PHP and MariaDB/MySQL on Windows.
 
 > Before running migrations against any existing database, inspect `php artisan migrate:status` and review the pending migrations. Back up important data first.
 
+### Configuration reference
+
+Configure values per environment; never copy live credentials into the repository.
+
+| Setting | Location | Purpose |
+| --- | --- | --- |
+| `APP_KEY`, `APP_URL`, `APP_DEBUG` | `app/.env` | Laravel encryption, canonical URL, and debug mode |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | `app/.env` | Database connection |
+| `LARAVEL_BACKEND_URL` | Next.js environment / Vercel | Laravel upstream used by the frontend proxy; keep it server-side |
+| `PDFLATEX_BIN`, `EQMS_LATEX_BINARY`, `EQMS_PDF_TIMEOUT` | `app/.env` | PDF compiler path and generation timeout |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `app/.env` | Optional Google sign-in |
+| `RESEND_API_KEY` and `MAIL_*` | `app/.env` | Optional email delivery configuration |
+
 ## Checks and tests
 
 Run the backend test suite from `app/`:
@@ -177,6 +200,12 @@ Deployment guidance is maintained in [`deploy/ubuntu-24.04/README.md`](./deploy/
 2. **Always-on hosting:** run Next.js, Laravel, MariaDB, and PDF generation on an Ubuntu VM behind Nginx and HTTPS. This avoids making the application depend on a personal computer, but requires ongoing server maintenance and backups.
 
 The deployment guide includes setup steps and limitations for each approach. A Vercel deployment by itself does not host the Laravel database or PDF-generation environment.
+
+### Updating the application
+
+- With Vercel connected to Git, pushes to its configured production branch start a new frontend deployment; other branches can be used for preview deployments.
+- Laravel is deployed separately from the Next.js frontend. In a Quick Tunnel demo, backend code runs on the development computer; in the VM setup, follow the server update procedure in the deployment guide.
+- Database migrations are not run just because code is pushed. Review migrations, back up the target database, and apply them deliberately.
 
 ## Security notes
 
