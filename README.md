@@ -1,141 +1,195 @@
-# EQMS
+<h1 align="center">EQMS</h1>
+<p align="center"><strong>Exam Question Management System</strong></p>
+<p align="center">A structured workspace for question-bank authoring, exam-paper preparation, and academic review.</p>
 
-EQMS is a web-based application designed to help academic institutions manage examination questions and organize exam paper preparation in a structured, centralized environment.
+<p align="center">
+  <img alt="PHP 8.2+" src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white">
+  <img alt="Laravel 12" src="https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white">
+  <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-000000?logo=next.js&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white">
+</p>
 
-The system aims to simplify question management, support academic workflows, and provide a consistent process for preparing examination papers.
+EQMS brings examination-question workflows into one application. Lecturers can organize questions and prepare papers, moderators can review submissions, and administrators can maintain academic structures and templates.
 
-## Features
+> **Project status:** actively evolving. Features, workflows, and database schema may change as the project develops.
 
-- **Question Bank** — Create, organize, search, and manage examination questions.
-- **Question Metadata** — Associate questions with courses, topics, Course Learning Outcomes (CLOs), difficulty levels, and marks.
-- **Question Types** — Support different question formats, including multiple-choice and essay questions.
-- **Exam Paper Builder** — Arrange questions and instructional content into structured examination papers.
-- **Academic Management** — Manage academic information such as courses and related learning components.
-- **Role-Based Access Control** — Separate system access according to assigned user roles.
-- **Question Revision History** — Preserve revisions when questions are updated.
-- **Exam Paper Templates** — Support configurable examination layouts and formatting.
-- **PDF Generation** — Intended support for producing formatted examination papers.
+## Contents
 
-> Feature availability depends on the current implementation status.
+- [What EQMS supports](#what-eqms-supports)
+- [Application flow](#application-flow)
+- [Technology](#technology)
+- [Repository layout](#repository-layout)
+- [Local development](#local-development)
+- [Checks and tests](#checks-and-tests)
+- [Deployment](#deployment)
+- [Security notes](#security-notes)
+- [License](#license)
 
-## Technology Stack
+## What EQMS supports
 
-- **Backend:** Laravel 12
-- **Frontend:** React, TypeScript, Inertia.js
-- **Styling:** Tailwind CSS v4
-- **UI Components:** Radix UI and shadcn/ui
-- **Database:** MariaDB / MySQL
-- **Build Tool:** Vite
+| Area | Capabilities |
+| --- | --- |
+| **Question bank** | Create and maintain questions with course-related metadata, topics, learning outcomes, marks, and revision history. |
+| **Exam-paper preparation** | Assemble papers from course questions, organize sections, edit paper details, and generate downloadable PDF artifacts. |
+| **Review workflow** | Submit questions and papers for review; moderators can work with assigned reviews and record decisions. |
+| **Academic setup** | Maintain courses, topics, and Course Learning Outcomes (CLOs) used by question and paper workflows. |
+| **Templates** | Create and manage exam-paper templates, preview versions, and activate a selected version. |
+| **Accounts and access** | Sign-in, registration, password recovery, optional Google authentication, and role-based access for administrators, lecturers, and moderators. |
 
-## Requirements
+### Role-oriented workspace
 
-Before setting up the project, ensure that you have:
+- **Lecturers** manage their question bank, prepare exam papers, and submit work for review.
+- **Moderators** handle assigned question and paper reviews.
+- **Administrators** oversee the system, academic data, templates, and moderation setup.
 
-- PHP 8.2 or a compatible version required by the project dependencies
-- Composer
-- Node.js and npm
-- MariaDB or MySQL
-- Git
+The available actions depend on the signed-in user's role and the application's authorization rules.
 
-XAMPP may be used for local development on Windows.
+## Application flow
 
-## Local Development Setup
+The repository contains a Laravel application and a Next.js frontend. Laravel owns authentication, authorization, application workflows, and persistence. The Next.js app serves the browser experience and proxies Laravel requests.
 
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/FayadhMuhammad/EQMS.git
-cd EQMS
+```mermaid
+flowchart LR
+    Browser[Browser] --> Web[Next.js frontend]
+    Web -->|API proxy| Laravel[Laravel application]
+    Laravel --> DB[(MariaDB / MySQL)]
+    Laravel --> PDF[pdflatex PDF generation]
 ```
 
-### 2. Enter the Laravel application directory
+The React page modules under `app/resources/js` are shared with the Next.js frontend through a page adapter. This lets the project keep its Laravel domain logic while serving the deployed UI through Next.js.
 
-```bash
-cd app
-```
+## Technology
 
-### 3. Install backend dependencies
+| Layer | Technology |
+| --- | --- |
+| Backend and domain workflows | PHP 8.2+, Laravel 12 |
+| Frontend runtime | Next.js 15, React 19 |
+| Shared page code | TypeScript, React, Inertia.js |
+| Styling and UI primitives | Tailwind CSS 4, Radix UI |
+| Data storage | MariaDB or MySQL |
+| Exam PDF output | LaTeX / `pdflatex` |
+| Backend tests | PHPUnit 11 |
 
-```bash
-composer install
-```
-
-### 4. Configure environment variables
-
-Copy `.env.example` to `.env` and configure the database connection and other required environment variables.
-
-```bash
-php artisan key:generate
-```
-
-Create the `eqms` database in MariaDB/MySQL before running migrations.
-
-### 5. Install frontend dependencies
-
-From the `app` directory:
-
-```bash
-npm --prefix ../frontend install
-```
-
-### 6. Run database migrations
-
-```bash
-php artisan migrate
-```
-
-Run migrations only after verifying that the configured database is the intended EQMS development database.
-
-### 7. Start the development servers
-
-From the `app` directory, start the Laravel backend and Next.js frontend together:
-
-```bash
-composer run dev
-```
-
-Laravel serves the backend at `http://127.0.0.1:8000`; Next.js serves the website at `http://127.0.0.1:3000` and proxies browser requests to Laravel. Open the **frontend** URL:
-
-`http://127.0.0.1:3000`
-
-## Project Structure
+## Repository layout
 
 ```text
 EQMS/
-├── app/                  # Laravel application
-│   ├── app/              # Controllers, models, services, and application logic
-│   ├── database/         # Migrations, factories, and seeders
-│   ├── resources/        # React pages, components, and frontend assets
-│   ├── routes/            # Application routes
-│   ├── tests/             # Automated tests
-│   └── ...
-├── frontend/             # Separate frontend workspace / preview
+├── app/                         # Laravel backend and shared React/Inertia pages
+│   ├── app/                     # Controllers, models, middleware, and services
+│   ├── database/                # Migrations, factories, and seeders
+│   ├── resources/js/Pages/      # Role-specific React pages
+│   ├── routes/                  # Laravel web and API routes
+│   └── tests/                   # Feature and unit tests
+├── frontend/                    # Next.js application and API proxy
+│   └── src/
+│       ├── app/                 # App Router pages and route handlers
+│       ├── components/          # Shared UI and Laravel page adapter
+│       └── lib/                 # Frontend integration utilities
+├── deploy/ubuntu-24.04/         # Demo and single-VM deployment guide
 └── README.md
 ```
 
-The exact structure may evolve as development progresses.
+## Local development
 
-## Development Status
+### Prerequisites
 
-EQMS is under active development. Features, interfaces, database structures, and workflows may change as development continues.
+- PHP 8.2 or newer and Composer
+- Node.js and npm
+- MariaDB or MySQL
+- Git
+- A LaTeX installation with `pdflatex` if you need to generate exam PDFs
+
+XAMPP can provide PHP and MariaDB/MySQL on Windows.
+
+### Setup
+
+1. Clone the repository and enter the Laravel application:
+
+   ```bash
+   git clone https://github.com/FayadhMuhammad/EQMS.git
+   cd EQMS/app
+   ```
+
+2. Install PHP dependencies. On a fresh clone, create `app/.env` only if it does not already exist:
+
+   ```bash
+   composer install
+   if [ ! -f .env ]; then cp .env.example .env; fi
+   php artisan key:generate
+   ```
+
+   In PowerShell, use:
+
+   ```powershell
+   if (!(Test-Path .env)) { Copy-Item .env.example .env }
+   php artisan key:generate
+   ```
+
+   Generate the application key only for a new local environment with an empty `APP_KEY`. Do not rotate the key of an existing environment.
+
+3. Create an **empty development database**, for example:
+
+   ```sql
+   CREATE DATABASE eqms_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+   Configure `app/.env` to use that database (`DB_CONNECTION=mysql`, `DB_DATABASE=eqms_dev`, and your local database credentials). Do not point a fresh setup at a production or personal database.
+
+4. Install frontend dependencies:
+
+   ```bash
+   npm --prefix ../frontend ci
+   ```
+
+5. Apply migrations only to the intended development database, then start the project:
+
+   ```bash
+   php artisan migrate
+   composer run dev
+   ```
+
+   The Composer development script starts Laravel, the queue listener, Laravel logs, and the Next.js development server. Open **<http://127.0.0.1:3000>** for the frontend; Laravel listens on **<http://127.0.0.1:8000>**.
+
+> Before running migrations against any existing database, inspect `php artisan migrate:status` and review the pending migrations. Back up important data first.
+
+## Checks and tests
+
+Run the backend test suite from `app/`:
+
+```bash
+php artisan test
+```
+
+Run frontend checks from `frontend/`:
+
+```bash
+npm run typecheck
+npm run build
+```
 
 ## Deployment
 
-An initial single-VM deployment guide for Ubuntu 24.04, including Next.js, Laravel/PHP-FPM, MariaDB, Nginx, HTTPS, and PDF generation, is available in [deploy/ubuntu-24.04](./deploy/ubuntu-24.04/README.md).
+Deployment guidance is maintained in [`deploy/ubuntu-24.04/README.md`](./deploy/ubuntu-24.04/README.md). It documents two distinct approaches:
 
-## Security
+1. **Temporary demonstration:** Vercel serves the Next.js frontend while Laravel and the database remain on a development computer behind a Cloudflare Quick Tunnel. The computer and tunnel must stay online; the tunnel URL can change. Use a sanitized database and test accounts only.
+2. **Always-on hosting:** run Next.js, Laravel, MariaDB, and PDF generation on an Ubuntu VM behind Nginx and HTTPS. This avoids making the application depend on a personal computer, but requires ongoing server maintenance and backups.
 
-- Keep environment files and credentials private.
-- Do not commit API keys, passwords, or other secrets.
-- Apply authorization checks to protected resources and operations.
-- Verify database configuration before running migrations or destructive commands.
+The deployment guide includes setup steps and limitations for each approach. A Vercel deployment by itself does not host the Laravel database or PDF-generation environment.
+
+## Security notes
+
+- Keep `app/.env`, API keys, passwords, database dumps, and production credentials out of Git.
+- Use a separate, sanitized database for public demos; never expose MySQL/MariaDB or phpMyAdmin directly to the internet.
+- Keep `APP_DEBUG=false` in any public environment.
+- Back up the database and uploaded files before migrations or destructive operations.
+- Treat a temporary tunnel as a development/demo connection, not as a substitute for production hosting.
 
 ## License
 
-No license has been specified yet. All rights are reserved by default unless a license is added to this repository.
+No repository-level license has been added. Until one is specified, reuse and redistribution are not granted by this repository.
 
 ---
 
-**EQMS — Exam Question Management System**
-
-*A structured workspace for managing examination questions and preparing exam papers.*
+<p align="center"><strong>EQMS</strong> · Organize questions. Prepare papers. Support review.</p>
