@@ -18,6 +18,7 @@ class TemplateVersion extends Model
         'layout_settings_json',
         'created_by',
         'is_approved',
+        'is_draft',
         'created_at',
     ];
 
@@ -27,6 +28,7 @@ class TemplateVersion extends Model
             'version_number' => 'integer',
             'layout_settings_json' => 'array',
             'is_approved' => 'boolean',
+            'is_draft' => 'boolean',
             'created_at' => 'datetime',
         ];
     }

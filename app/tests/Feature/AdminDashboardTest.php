@@ -80,7 +80,7 @@ class AdminDashboardTest extends TestCase
         $examination = Examination::create([
             'course_id' => $this->course->id,
             'title' => 'Generated final examination',
-            'creator_id' => $this->admin->id,
+            'creator_id' => $this->lecturer->id,
             'status' => 'generated',
         ]);
         $revision = ExaminationRevision::create([
@@ -106,6 +106,35 @@ class AdminDashboardTest extends TestCase
             'created_at' => '2026-10-12 12:30:00',
         ]);
 
+        $adminExamination = Examination::create([
+            'course_id' => $this->course->id,
+            'title' => 'Administrator-generated examination',
+            'creator_id' => $this->admin->id,
+            'status' => 'generated',
+        ]);
+        $adminRevision = ExaminationRevision::create([
+            'examination_id' => $adminExamination->id,
+            'revision_number' => 1,
+            'template_version_id' => $olderVersion->id,
+            'created_by' => $this->admin->id,
+            'created_at' => '2026-10-12 12:00:00',
+        ]);
+        $adminExamination->update(['current_revision_id' => $adminRevision->id]);
+        $adminRender = RenderRequest::create([
+            'examination_revision_id' => $adminRevision->id,
+            'template_version_id' => $olderVersion->id,
+            'requested_by' => $this->admin->id,
+            'request_type' => 'final_pdf',
+            'status' => 'completed',
+        ]);
+        GeneratedArtifact::create([
+            'render_request_id' => $adminRender->id,
+            'file_path' => 'generated-papers/admin/revision-1.pdf',
+            'disk' => 'local',
+            'mime_type' => 'application/pdf',
+            'created_at' => '2026-10-13 12:30:00',
+        ]);
+
         $this->actingAs($this->admin)
             ->get('/admin/dashboard')
             ->assertOk()
@@ -119,17 +148,29 @@ class AdminDashboardTest extends TestCase
                 ->where('summary.lecturers', 1)
                 ->where('summary.papersGenerated', 1)
                 ->where('summary.lastGeneratedAt', '2026-10-12 12:30:00')
+                ->where('analytics.paperStatuses.0.label', 'Generated')
+                ->where('analytics.paperStatuses.0.value', 1)
                 ->where('template.name', 'UUM Final Exam')
                 ->where('template.version', $currentVersion->version_number)
-                ->where('template.status', 'Approved')
+                ->where('template.status', 'Current')
                 ->where('template.editor', $this->admin->name)
-                ->where('template.settings.0.label', 'Page Size')
-                ->where('template.settings.1.value', 'Helvetica, 12 pt')
-                ->where('template.previewUrl', null)
+                ->where('template.settings.0.label', 'Font')
+                ->where('template.settings.0.value', 'Helvetica, 12 pt')
+                ->where('template.settings.3.label', 'Answer space per mark')
+                ->where(
+                    'template.previewUrl',
+                    route('admin.templates.versions.preview', [
+                        'template' => $definition->id,
+                        'version' => $currentVersion->id,
+                    ]),
+                )
                 ->where('template.versions.0.isCurrent', true)
                 ->where(
                     'template.versions.1.previewUrl',
-                    route('admin.papers.artifacts.download', ['artifact' => $artifact->id, 'inline' => 1]),
+                    route('admin.templates.versions.preview', [
+                        'template' => $definition->id,
+                        'version' => $olderVersion->id,
+                    ]),
                 ));
     }
 

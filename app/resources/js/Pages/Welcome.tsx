@@ -2,6 +2,8 @@ import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { EqmsMark } from '@/components/EqmsMark';
+import { useLocale } from '@/components/LocaleContext';
 
 interface AuthUser {
     id: number;
@@ -14,6 +16,7 @@ interface AuthUser {
 export default function Welcome() {
     const { auth } = usePage<{ auth: { user: AuthUser | null } }>().props;
     const { post, processing } = useForm({});
+    const { t } = useLocale();
 
     const handleLogout = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -21,12 +24,13 @@ export default function Welcome() {
     };
 
     return (
-        <main className="flex flex-1 items-center justify-center bg-slate-100 px-6 py-12">
-            <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <main className="flex flex-1 items-center justify-center bg-background px-6 py-12">
+            <div className="w-full max-w-xl rounded-2xl border border-border bg-surface p-8 shadow-[var(--surface-shadow)]">
                 <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-600">
-                        EQMS
-                    </p>
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                        <EqmsMark className="size-7 text-ink" />
+                        <span>EQMS</span>
+                    </div>
                     {auth?.user && (
                         <form onSubmit={handleLogout}>
                             <Button
@@ -35,30 +39,29 @@ export default function Welcome() {
                                 size="sm"
                                 disabled={processing}
                             >
-                                {processing ? 'Signing out...' : 'Sign out'}
+                                {processing ? t('Signing out...') : t('Sign out')}
                             </Button>
                         </form>
                     )}
                 </div>
-                <h1 className="mt-4 text-3xl font-bold text-slate-900">
-                    Welcome to EQMS
+                <h1 className="mt-4 text-3xl font-bold text-navy">
+                    {t('Welcome to EQMS')}
                 </h1>
                 {auth?.user ? (
-                    <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
-                        <p className="font-medium text-slate-900">
-                            Authenticated as: <span className="font-semibold">{auth.user.name}</span> ({auth.user.email})
+                    <div className="mt-4 rounded-lg bg-background p-4 text-sm text-ink">
+                        <p className="font-medium text-ink">
+                            {t('Authenticated as:')} <span className="font-semibold">{auth.user.name}</span> ({auth.user.email})
                         </p>
                         <p className="mt-1">
-                            Status: <span className="font-semibold capitalize">{auth.user.status}</span>
+                            {t('Status:')} <span className="font-semibold capitalize">{auth.user.status}</span>
                         </p>
                         <p className="mt-1">
-                            Assigned Roles: <span className="font-semibold">{auth.user.roles.length > 0 ? auth.user.roles.join(', ') : 'None'}</span>
+                            {t('Assigned Roles:')} <span className="font-semibold">{auth.user.roles.length > 0 ? auth.user.roles.join(', ') : t('None')}</span>
                         </p>
                     </div>
                 ) : (
-                    <p className="mt-3 text-base text-slate-600">
-                        The Next.js interface is connected to Laravel for
-                        authentication, data, and protected academic workflows.
+                    <p className="mt-3 text-base text-muted-text">
+                        {t('The Next.js interface is connected to Laravel for authentication, data, and protected academic workflows.')}
                     </p>
                 )}
             </div>

@@ -85,9 +85,91 @@ class LecturerQuestionBankTest extends TestCase
                 ->has('questions.data', 1)
                 ->where('questions.data.0.id', $ownedQuestion->id)
                 ->where('questions.data.0.prompt', 'Explain formative assessment.')
+                ->where('questions.data.0.course.title', 'Assessment Design')
                 ->missing('questions.data.1'));
 
         $this->assertNotSame($ownedQuestion->id, $otherQuestion->id);
+    }
+
+    public function test_lecturer_can_submit_question_and_moderator_can_decide_with_feedback(): void
+    {
+        $this->actingAs($this->lecturer);
+        $question = $this->createQuestion('Explain formative assessment.');
+
+        $this->get('/lecturer/questions')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('questions.data.0.canSubmit', true)
+                ->where('questions.data.0.canEdit', true));
+        $this->post("/lecturer/questions/{$question->id}/submit")
+            ->assertRedirect('/lecturer/questions')
+            ->assertSessionHas('success', 'Question submitted to the moderator for review.');
+
+        $question->refresh();
+        $this->assertSame('pending', $question->status);
+        $this->get('/lecturer/questions')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('questions.data.0.canSubmit', false)
+                ->where('questions.data.0.canEdit', false)
+                ->where('questions.data.0.canDelete', false));
+        $this->assertDatabaseHas('review_cases', [
+            'case_type' => 'question_revision',
+            'target_question_revision_id' => $question->current_revision_id,
+            'status' => 'pending',
+        ]);
+        $this->post("/lecturer/questions/{$question->id}/submit")->assertStatus(422);
+        $this->delete("/lecturer/questions/{$question->id}")->assertStatus(409);
+        $this->put("/lecturer/questions/{$question->id}", [
+            'course_id' => $this->course->id,
+            'prompt_text' => 'Edited while being moderated.',
+            'default_marks' => 5,
+        ])->assertForbidden();
+
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $moderator = User::create([
+            'name' => 'questionmoderator',
+            'email' => 'question.moderator@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $moderator->id, 'role_id' => $moderatorRole->id]);
+
+        $this->actingAs($moderator)
+            ->get('/moderator/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Moderator/ReviewQueue')
+                ->has('reviewCases', 1)
+                ->where('reviewCases.0.question.prompt', 'Explain formative assessment.')
+                ->where('reviewCases.0.question.lecturer', $this->lecturer->name));
+
+        $reviewCase = DB::table('review_cases')
+            ->where('target_question_revision_id', $question->current_revision_id)
+            ->first();
+        $this->post("/moderator/review-cases/{$reviewCase->id}", [
+            'decision' => 'revision_requested',
+            'feedback' => 'Please clarify the expected answer.',
+        ])
+            ->assertRedirect('/moderator/dashboard')
+            ->assertSessionHas('success', 'Moderation decision recorded.');
+
+        $this->assertSame('revision_requested', $question->fresh()->status);
+        $this->assertDatabaseHas('review_cases', ['id' => $reviewCase->id, 'status' => 'completed']);
+        $this->assertDatabaseHas('review_decisions', [
+            'review_case_id' => $reviewCase->id,
+            'moderator_id' => $moderator->id,
+            'decision' => 'revision_requested',
+            'feedback_comments' => 'Please clarify the expected answer.',
+            'is_private_note' => false,
+        ]);
+        $this->actingAs($this->lecturer)
+            ->get('/lecturer/questions')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('questions.data.0.moderationFeedback.decision', 'revision_requested')
+                ->where('questions.data.0.moderationFeedback.comments', 'Please clarify the expected answer.')
+                ->where('questions.data.0.canSubmit', true));
     }
 
     public function test_question_bank_statistics_count_only_the_signed_in_lecturers_questions_by_status(): void
@@ -166,6 +248,9 @@ class LecturerQuestionBankTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('questions.data', 1)
                 ->where('questions.data.0.id', $matching->id)
+                ->where('questions.data.0.course.id', $this->course->id)
+                ->where('questions.data.0.course.title', 'Assessment Design')
+                ->where('questions.data.0.questionType', 'Structured')
                 ->where('questions.data.0.difficulty', 'Hard')
                 ->where('questions.data.0.topic', $this->topic->name)
                 ->where('questions.data.0.clo', $this->clo->code));
@@ -219,7 +304,9 @@ class LecturerQuestionBankTest extends TestCase
                 ->where('questions.data.0.canDelete', false));
         $this->get('/lecturer/questions?only_mine=1')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->has('questions.data', 0));
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('questions.data', 1)
+                ->where('questions.data.0.id', $sharedQuestion->id));
 
         $this->get("/lecturer/questions/{$sharedQuestion->id}")
             ->assertOk()
@@ -259,7 +346,7 @@ class LecturerQuestionBankTest extends TestCase
                 ->where('questionTypes.0.key', 'essay'));
     }
 
-    public function test_lecturer_can_save_multiple_question_drafts_from_the_question_builder(): void
+    public function test_lecturer_can_submit_multiple_questions_for_moderation_from_the_question_builder(): void
     {
         $multipleChoice = QuestionType::create([
             'code' => 'MCQ',
@@ -297,13 +384,14 @@ class LecturerQuestionBankTest extends TestCase
                 ],
             ])
             ->assertRedirect('/lecturer/questions')
-            ->assertSessionHas('success', '2 question(s) saved as drafts.');
+            ->assertSessionHas('success', '2 question(s) submitted to the moderator for review.');
 
         $questions = Question::query()->with('currentRevision')->orderBy('id')->get();
         $this->assertCount(2, $questions);
         $this->assertSame($this->lecturer->id, $questions[0]->author_id);
         $this->assertSame($this->course->id, $questions[0]->course_id);
-        $this->assertSame('draft', $questions[0]->status);
+        $this->assertSame('pending', $questions[0]->status);
+        $this->assertSame('pending', $questions[1]->status);
         $this->assertSame($multipleChoice->id, $questions[0]->currentRevision->question_type_id);
         $this->assertSame('Easy', $questions[0]->currentRevision->difficulty_level);
         $this->assertDatabaseHas('question_revision_options', [
@@ -321,9 +409,10 @@ class LecturerQuestionBankTest extends TestCase
         ]);
         $this->assertSame($essay->id, $questions[1]->currentRevision->question_type_id);
         $this->assertSame('<p>Sample answer.</p>', $questions[1]->currentRevision->suggested_answer);
+        $this->assertDatabaseCount('review_cases', 2);
     }
 
-    public function test_question_builder_edit_saves_multiple_choice_changes_as_a_new_revision(): void
+    public function test_question_builder_edit_submits_multiple_choice_changes_as_a_new_revision(): void
     {
         $type = QuestionType::create(['code' => 'MCQ', 'name' => 'Multiple Choice']);
         $this->actingAs($this->lecturer);
@@ -385,9 +474,10 @@ class LecturerQuestionBankTest extends TestCase
             ]],
         ])
             ->assertRedirect("/lecturer/questions/{$question->id}")
-            ->assertSessionHas('success', 'Question updated.');
+            ->assertSessionHas('success', 'Question submitted to the moderator for review.');
 
         $question->refresh()->load('currentRevision');
+        $this->assertSame('pending', $question->status);
         $this->assertSame(2, $question->currentRevision->revision_number);
         $this->assertStringContainsString($promptWithImage, $question->currentRevision->prompt_text);
         Storage::disk('local')->assertExists("question-images/{$question->id}/{$filename}");
@@ -407,6 +497,7 @@ class LecturerQuestionBankTest extends TestCase
             'is_correct' => true,
         ]);
         $this->assertDatabaseCount('question_revisions', 2);
+        $this->assertDatabaseCount('review_cases', 1);
     }
 
     public function test_question_builder_rejects_a_course_outside_the_selected_department(): void
@@ -732,7 +823,7 @@ class LecturerQuestionBankTest extends TestCase
         $this->assertDatabaseCount('questions', 0);
     }
 
-    public function test_owner_can_delete_unused_question_and_cannot_delete_a_question_used_in_a_paper(): void
+    public function test_owner_can_delete_unused_question_and_archives_a_question_used_in_a_paper(): void
     {
         $this->actingAs($this->lecturer);
         $unusedQuestion = $this->createQuestion('Unused question.');
@@ -776,8 +867,14 @@ class LecturerQuestionBankTest extends TestCase
                 ->where('questions.data.0.canDelete', false));
         $this->delete("/lecturer/questions/{$usedQuestion->id}")
             ->assertRedirect('/lecturer/questions')
-            ->assertSessionHas('error', 'Questions used in examination papers cannot be deleted.');
-        $this->assertDatabaseHas('questions', ['id' => $usedQuestion->id]);
+            ->assertSessionHas('success', 'Question removed from the bank. Linked examination papers and review history are preserved.');
+        $this->assertDatabaseHas('questions', [
+            'id' => $usedQuestion->id,
+            'status' => 'deleted',
+        ]);
+        $this->assertDatabaseHas('question_selections', [
+            'question_revision_id' => $usedQuestion->currentRevision->id,
+        ]);
     }
 
     public function test_non_lecturer_cannot_access_question_bank_or_create_questions(): void

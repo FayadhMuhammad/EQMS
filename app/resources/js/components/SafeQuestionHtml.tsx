@@ -12,7 +12,7 @@ export function SafeQuestionHtml({ html, className = '' }: { html: string; class
 
     return (
         <div
-            className={`question-html max-w-none [&_img]:max-w-full [&_table]:max-w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-300 [&_td]:p-2 [&_th]:border [&_th]:border-slate-300 [&_th]:p-2 ${className}`}
+            className={`question-html max-w-none [&_img]:max-w-full [&_table]:max-w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:p-2 ${className}`}
             dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
     );

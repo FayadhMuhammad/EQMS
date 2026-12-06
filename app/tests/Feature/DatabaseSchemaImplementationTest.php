@@ -107,7 +107,7 @@ class DatabaseSchemaImplementationTest extends TestCase
         // Check template_versions table columns
         $this->assertTrue(Schema::hasColumns('template_versions', [
             'id', 'template_definition_id', 'version_number', 'layout_settings_json',
-            'created_by', 'is_approved', 'created_at'
+            'created_by', 'is_approved', 'is_draft', 'created_at'
         ]));
 
         // Check generated_artifacts table columns

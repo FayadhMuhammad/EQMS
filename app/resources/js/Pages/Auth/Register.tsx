@@ -3,19 +3,27 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { EqmsMark } from '@/components/EqmsMark';
+import { PasswordVisibilityToggle } from '@/components/PasswordVisibilityToggle';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SelectField } from '@/components/ui/select-field';
+import { useLocale } from '@/components/LocaleContext';
 
-const googleRegistrationUrl = process.env.NODE_ENV === 'development'
-    ? 'http://127.0.0.1:3000/auth/google/register'
-    : '/auth/google/register';
+const googleRegistrationUrl = (role: string) => {
+    const path = process.env.NODE_ENV === 'development'
+        ? 'http://127.0.0.1:3000/auth/google/register'
+        : '/auth/google/register';
+
+    return `${path}?role=${encodeURIComponent(role)}`;
+};
 
 type RegisterFormData = {
     username: string;
     email: string;
     password: string;
     password_confirmation: string;
-    role?: string;
+    role: string;
 };
 
 interface RegisterPageProps {
@@ -29,12 +37,14 @@ export default function Register() {
     const { flash } = usePage<RegisterPageProps>().props;
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const { t } = useLocale();
 
     const { data, setData, post, processing, errors, reset } = useForm<RegisterFormData>({
         username: '',
         email: '',
         password: '',
         password_confirmation: '',
+        role: 'lecturer',
     });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -45,79 +55,97 @@ export default function Register() {
     };
 
     return (
-        <main className="auth-page flex flex-1 items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/60 px-4 py-6 text-slate-900 sm:px-6 sm:py-10">
-            <div className="grid w-full max-w-6xl overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/10 md:grid-cols-[0.95fr_1.05fr]">
-                <aside className="flex flex-col justify-between bg-blue-950 px-6 py-7 text-white sm:px-9 sm:py-9 lg:px-12 lg:py-11">
-                    <div>
+        <main className="auth-page public-page-scale relative isolate flex flex-1 items-center justify-center overflow-hidden px-4 py-4 text-ink sm:py-6">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="absolute -left-24 -top-32 size-80 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute -right-24 top-1/4 size-96 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute -bottom-40 left-1/3 size-96 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute inset-0  bg-[size:28px_28px] opacity-40" />
+            </div>
+            <div className="relative z-10 grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-surface/90 shadow-[var(--surface-shadow)] backdrop-blur-xl md:grid-cols-[0.95fr_1.05fr]">
+                <aside className="relative isolate flex flex-col justify-between overflow-hidden px-5 py-5 text-surface sm:px-7 sm:py-6 lg:px-8 lg:py-7">
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-transparent blur-3xl" />
+                        <div className="absolute -bottom-24 -left-16 size-72 rounded-full bg-primary-tint/20 blur-3xl" />
+                        <div className="absolute inset-0 bg-[size:24px_24px] opacity-30" />
+                    </div>
+                    <div className="relative z-10">
                         <Link
                             href="/"
-                            aria-label="EQMS home"
-                            className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-blue-950"
+                            aria-label={t('EQMS home')}
+                            className="inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
                         >
-                            <span className="flex size-11 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-sm font-bold tracking-wide">
-                                EQ
-                            </span>
-                            <span className="text-sm font-semibold tracking-[0.16em]">
-                                EQMS
-                            </span>
+                            <EqmsMark className="size-9" />
+                            <span className="text-sm font-semibold tracking-[0.14em]">EQMS</span>
                         </Link>
-                        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-blue-200">
-                            Lecturer access
-                        </p>
-                        <h1 className="mt-3 max-w-sm text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
-                            Join the academic workspace
-                        </h1>
-                        <p className="mt-3 max-w-sm text-sm leading-5 text-blue-100">
-                            Lecturer self-registration only. Admin and Moderator accounts are provisioned by EQMS administrators.
-                        </p>
-                    </div>
-
-                    <div className="mt-5 border-t border-white/15 pt-3">
-                        <p className="text-xs leading-5 text-blue-200">
-                            New Lecturer accounts are activated immediately upon registration.
+                        <h2 className="mt-2 max-w-sm text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+                            {t('Join the academic workspace')}
+                        </h2>
+                        <p className="mt-3 max-w-sm text-base leading-6 text-surface/90">
+                            {t('Choose a Lecturer or Moderator account for the EQMS workflow.')}
                         </p>
                     </div>
                 </aside>
-
-                <section className="flex items-center justify-center px-5 py-7 sm:px-8 sm:py-9 lg:px-12 lg:py-11">
-                    <div className="w-full max-w-md">
-                        <header className="mb-4">
-                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-800">
-                                Lecturer registration
+                <section className="flex items-center justify-center px-5 py-5 sm:px-7 sm:py-6 lg:px-8 lg:py-6">
+                    <div className="w-full max-w-sm">
+                        <header className="mb-3">
+                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                                {t('Account registration')}
                             </p>
-                            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-                                Create an account
-                            </h2>
-                            <p className="mt-1 text-sm leading-5 text-slate-600">
-                                Register as an academic lecturer to submit assessment questions.
+                            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-navy">
+                                {t('Create an account')}
+                            </h1>
+                            <p className="mt-1 text-base leading-6 text-muted-text">
+                                {t('Choose the role that matches your responsibilities.')}
                             </p>
                         </header>
 
                         {errors.role && (
                             <div
-                                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950"
+                                className="mb-3 rounded-lg border border-danger bg-danger-bg px-3 py-2 text-sm text-danger"
                                 role="alert"
                             >
-                                {errors.role}
+                                {t(errors.role)}
                             </div>
                         )}
 
                         {flash?.error && (
                             <div
-                                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950"
+                                className="mb-3 rounded-lg border border-danger bg-danger-bg px-3 py-2 text-sm text-danger"
                                 role="alert"
                             >
-                                {flash.error}
+                                {t(flash.error)}
                             </div>
                         )}
 
-                        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+                        <form className="space-y-2" onSubmit={handleSubmit} noValidate>
+                            <div>
+                                <Label htmlFor="register-role" className="mb-1 block text-sm font-medium text-ink">
+                                    {t('Register as')}
+                                </Label>
+                                <SelectField
+                                    id="register-role"
+                                    value={data.role}
+                                    onChange={(event) => setData('role', event.target.value)}
+                                    aria-invalid={Boolean(errors.role)}
+                                    aria-describedby={errors.role ? 'register-role-error' : undefined}
+                                    className="h-11 text-base"
+                                >
+                                    <option value="lecturer">{t('Lecturer')}</option>
+                                    <option value="moderator">{t('Moderator')}</option>
+                                </SelectField>
+                                {errors.role && (
+                                    <p id="register-role-error" className="mt-2 text-sm text-danger" role="alert">
+                                        {t(errors.role)}
+                                    </p>
+                                )}
+                            </div>
                             <div>
                                 <Label
                                     htmlFor="register-username"
-                                    className="mb-1 block text-sm font-medium text-slate-800"
+                                    className="mb-1 block text-sm font-medium text-ink"
                                 >
-                                    Username
+                                    {t('Username')}
                                 </Label>
                                 <Input
                                     id="register-username"
@@ -131,16 +159,16 @@ export default function Register() {
                                     aria-describedby={
                                         errors.username ? 'register-username-error' : undefined
                                     }
-                                    placeholder="Choose a username"
-                                    className="h-10"
+                                    placeholder={t('Choose a username')}
+                                    className="h-11 text-base"
                                 />
                                 {errors.username ? (
                                     <p
                                         id="register-username-error"
-                                        className="mt-2 text-sm text-red-700"
+                                        className="mt-2 text-sm text-danger"
                                         role="alert"
                                     >
-                                        {errors.username}
+                                        {t(errors.username)}
                                     </p>
                                 ) : null}
                             </div>
@@ -148,9 +176,9 @@ export default function Register() {
                             <div>
                                 <Label
                                     htmlFor="register-email"
-                                    className="mb-1 block text-sm font-medium text-slate-800"
+                                    className="mb-1 block text-sm font-medium text-ink"
                                 >
-                                    Email address
+                                    {t('Email address')}
                                 </Label>
                                 <Input
                                     id="register-email"
@@ -164,16 +192,16 @@ export default function Register() {
                                     aria-describedby={
                                         errors.email ? 'register-email-error' : undefined
                                     }
-                                    placeholder="name@example.edu"
-                                    className="h-10"
+                                    placeholder={t('name@example.edu')}
+                                    className="h-11 text-base"
                                 />
                                 {errors.email ? (
                                     <p
                                         id="register-email-error"
-                                        className="mt-2 text-sm text-red-700"
+                                        className="mt-2 text-sm text-danger"
                                         role="alert"
                                     >
-                                        {errors.email}
+                                        {t(errors.email)}
                                     </p>
                                 ) : null}
                             </div>
@@ -181,11 +209,13 @@ export default function Register() {
                             <div>
                                 <Label
                                     htmlFor="register-password"
-                                    className="mb-1 block text-sm font-medium text-slate-800"
+                                    className="mb-1 block text-sm font-medium text-ink"
                                 >
-                                    Password
+                                    {t('Password')}
                                 </Label>
-                                <div className="flex rounded-lg shadow-sm focus-within:ring-4 focus-within:ring-blue-100">
+                                <div className={`flex overflow-hidden rounded-lg border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                    errors.password ? 'border-danger focus-within:border-danger' : 'border-border focus-within:border-primary'
+                                }`}>
                                     <Input
                                         id="register-password"
                                         name="password"
@@ -198,27 +228,23 @@ export default function Register() {
                                         aria-describedby={
                                             errors.password ? 'register-password-error' : undefined
                                         }
-                                        className="h-10 min-w-0 rounded-r-none shadow-none focus-visible:ring-0"
-                                        placeholder="Create a password"
+                                        className="h-11 min-w-0 rounded-none border-0 bg-transparent text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+                                        placeholder={t('Create a password')}
                                     />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                        aria-pressed={showPassword}
-                                        onClick={() => setShowPassword((visible) => !visible)}
-                                        className="h-10 shrink-0 rounded-l-none border-l-0 px-4 focus-visible:z-10"
-                                    >
-                                        {showPassword ? 'Hide' : 'Show'}
-                                    </Button>
+                                    <PasswordVisibilityToggle
+                                        visible={showPassword}
+                                        label={t('password')}
+                                        onToggle={() => setShowPassword((visible) => !visible)}
+                                        className="h-11 w-11 shrink-0 rounded-none border-0 border-l border-border bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-background focus-visible:z-10 focus-visible:ring-0"
+                                    />
                                 </div>
                                 {errors.password ? (
                                     <p
                                         id="register-password-error"
-                                        className="mt-2 text-sm text-red-700"
+                                        className="mt-2 text-sm text-danger"
                                         role="alert"
                                     >
-                                        {errors.password}
+                                        {t(errors.password)}
                                     </p>
                                 ) : null}
                             </div>
@@ -226,11 +252,15 @@ export default function Register() {
                             <div>
                                 <Label
                                     htmlFor="register-confirm-password"
-                                    className="mb-1 block text-sm font-medium text-slate-800"
+                                    className="mb-1 block text-sm font-medium text-ink"
                                 >
-                                    Confirm password
+                                    {t('Confirm password')}
                                 </Label>
-                                <div className="flex rounded-lg shadow-sm focus-within:ring-4 focus-within:ring-blue-100">
+                                <div className={`flex overflow-hidden rounded-lg border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                    errors.password_confirmation
+                                        ? 'border-danger focus-within:border-danger'
+                                        : 'border-border focus-within:border-primary'
+                                }`}>
                                     <Input
                                         id="register-confirm-password"
                                         name="password_confirmation"
@@ -247,74 +277,75 @@ export default function Register() {
                                                 ? 'register-confirm-password-error'
                                                 : undefined
                                         }
-                                        className="h-10 min-w-0 rounded-r-none shadow-none focus-visible:ring-0"
-                                        placeholder="Re-enter your password"
+                                        className="h-11 min-w-0 rounded-none border-0 bg-transparent text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+                                        placeholder={t('Re-enter your password')}
                                     />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        aria-label={
-                                            showConfirmPassword
-                                                ? 'Hide password confirmation'
-                                                : 'Show password confirmation'
-                                        }
-                                        aria-pressed={showConfirmPassword}
-                                        onClick={() =>
+                                    <PasswordVisibilityToggle
+                                        visible={showConfirmPassword}
+                                        label={t('password confirmation')}
+                                        onToggle={() =>
                                             setShowConfirmPassword((visible) => !visible)
                                         }
-                                        className="h-10 shrink-0 rounded-l-none border-l-0 px-4 focus-visible:z-10"
-                                    >
-                                        {showConfirmPassword ? 'Hide' : 'Show'}
-                                    </Button>
+                                        className="h-11 w-11 shrink-0 rounded-none border-0 border-l border-border bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-background focus-visible:z-10 focus-visible:ring-0"
+                                    />
                                 </div>
                                 {errors.password_confirmation ? (
                                     <p
                                         id="register-confirm-password-error"
-                                        className="mt-2 text-sm text-red-700"
+                                        className="mt-2 text-sm text-danger"
                                         role="alert"
                                     >
-                                        {errors.password_confirmation}
+                                        {t(errors.password_confirmation)}
                                     </p>
                                 ) : null}
                             </div>
 
-                            <Button type="submit" size="lg" className="mt-2 w-full" disabled={processing}>
-                                {processing ? 'Creating account...' : 'Create lecturer account'}
+                            <Button type="submit" size="lg" className="mt-1 h-11 w-full text-base" disabled={processing}>
+                                {processing
+                                    ? t('Creating account...')
+                                    : data.role === 'lecturer'
+                                        ? t('Create Lecturer account')
+                                        : t('Create Moderator account')}
                             </Button>
                         </form>
 
-                        <div className="my-3 flex items-center gap-3" aria-hidden="true">
-                            <span className="h-px flex-1 bg-slate-200" />
-                            <span className="text-xs font-medium uppercase tracking-wide text-slate-400">or</span>
-                            <span className="h-px flex-1 bg-slate-200" />
+                        <div className="my-1 flex items-center gap-3" aria-hidden="true">
+                            <span className="h-px flex-1 bg-border" />
+                            <span className="text-xs font-medium uppercase tracking-wide text-muted-text">{t('or')}</span>
+                            <span className="h-px flex-1 bg-border" />
                         </div>
-                        <Button asChild variant="outline" size="lg" className="w-full">
-                            <a href={googleRegistrationUrl}>
-                                <span
-                                    aria-hidden="true"
-                                    className="flex size-6 items-center justify-center rounded-full border border-slate-300 text-xs font-bold text-blue-950"
-                                >
-                                    G
-                                </span>
-                                Sign up with Google
+                        <Button asChild variant="outline" size="lg" className="h-11 w-full text-base">
+                            <a href={googleRegistrationUrl(data.role)}>
+                                <GoogleMark />
+                                {t('Sign up with Google')}
                             </a>
                         </Button>
-                        <p className="mt-2 text-center text-xs leading-4 text-slate-500">
-                            New Google accounts are created as active Lecturer accounts after email verification.
-                        </p>
-
-                        <p className="mt-4 text-center text-sm text-slate-600">
-                            Already have an account?{' '}
+                        <p className="mt-4 text-center text-sm text-muted-text">
+                            {t('Already have an account?')}{' '}
                             <Link
                                 href="/login"
-                                className="rounded-sm font-semibold text-blue-800 no-underline hover:text-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                                className="font-semibold text-primary underline-offset-4 hover:text-primary-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                             >
-                                Return to Login
+                                {t('Sign in')}
                             </Link>
+                        </p>
+                        <p className="mt-2 text-center text-sm leading-5 text-muted-text">
+                            {t('Your selected role is used for new Google accounts.')}
                         </p>
                     </div>
                 </section>
             </div>
         </main>
+    );
+}
+
+function GoogleMark() {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 48 48" className="size-5 text-muted-text">
+            <path fill="currentColor" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
+            <path fill="currentColor" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
+            <path fill="currentColor" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8l6.8-5.3Z" />
+            <path fill="currentColor" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.9 29.5 4 24 4A20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12Z" />
+        </svg>
     );
 }

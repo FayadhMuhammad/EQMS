@@ -1,10 +1,14 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
 import { AdminNavigation } from '@/components/admin/Navigation';
+import { PdfReviewViewer } from '@next/components/PdfReviewViewer';
+import { laravelProxyUrl } from '@next/lib/laravel-url';
 import { Button } from '@/components/ui/button';
 
 interface DashboardProps {
     [key: string]: unknown;
+    pendingModerators: { id: number; name: string; email: string; registeredAt: string | null }[];
     summary: {
         templates: number;
         courses: number;
@@ -32,7 +36,6 @@ interface DashboardProps {
         versions: {
             id: number;
             number: number;
-            status: string;
             updatedAt: string | null;
             editor: string | null;
             isCurrent: boolean;
@@ -60,7 +63,23 @@ function formatDate(value: string | null): string {
 }
 
 export default function Dashboard() {
-    const { summary, analytics, template, flash } = usePage<DashboardProps>().props;
+    const { summary, analytics, template, pendingModerators, flash } = usePage<DashboardProps>().props;
+    const [preview, setPreview] = useState<{ templateName: string; versionNumber: number | null; url: string } | null>(null);
+
+    useEffect(() => {
+        if (!preview) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setPreview(null);
+        };
+        window.addEventListener('keydown', closeOnEscape);
+        return () => window.removeEventListener('keydown', closeOnEscape);
+    }, [preview]);
+
+    const showPreview = (templateName: string, versionNumber: number | null, url: string | null) => {
+        if (!url) return;
+        setPreview({ templateName, versionNumber, url: laravelProxyUrl(url) });
+    };
+
     const cards = [
         { label: 'Templates', value: summary.templates, detail: 'Available examination templates' },
         {
@@ -83,248 +102,366 @@ export default function Dashboard() {
     ];
     const trendMax = Math.max(...analytics.generatedTrend.map((item) => item.value), 1);
     const courseMax = Math.max(...analytics.questionsByCourse.map((item) => item.value), 1);
-    const statusTotal = analytics.paperStatuses.reduce((total, item) => total + item.value, 0);
+    const paperStatusTotal = analytics.paperStatuses.reduce((total, item) => total + item.value, 0);
+    const paperStatusColors: Record<string, string> = {
+        approved: '#ffffff',
+        revision_requested: '#60a5fa',
+        rejected: '#ffffff',
+        pending: '#60a5fa',
+        pending_review: '#fec627',
+        draft: '#ffffff',
+    };
+    const chartCircumference = 2 * Math.PI * 42;
+    let chartOffset = 0;
 
     return (
-        <main className="min-h-full flex-1 bg-slate-100 text-slate-900">
+        <main className="workspace-page min-h-full flex-1 bg-background text-ink">
             <AdminNavigation />
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <header className="mb-6">
-                    <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">Dashboard</h1>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
-                        The paper format and question bank at a glance.
+                    <h1 className="text-3xl font-semibold tracking-tight text-navy sm:text-4xl">Dashboard</h1>
+                    <p className="mt-2 text-sm leading-6 text-muted-text">
+                        Live overview of the question bank and lecturer papers generated with system templates.
                     </p>
                 </header>
 
                 {flash?.error && (
-                    <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">
+                    <div className="mb-4 rounded-lg border border-danger bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">
                         {flash.error}
                     </div>
                 )}
 
                 <section aria-label="EQMS summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {cards.map((card) => (
-                        <article key={card.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)]">
-                            <h2 className="text-xs font-medium text-slate-600">{card.label}</h2>
-                            <p className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">{card.value}</p>
-                            <p className="mt-1 text-xs text-slate-500">{card.detail}</p>
+                        <article key={card.label} className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)]">
+                            <h2 className="text-xs font-medium text-warning" style={{ color: 'var(--warning)' }}>{card.label}</h2>
+                            <p className="mt-2 text-4xl font-semibold tracking-tight text-black">{card.value}</p>
+                            <p className="mt-1 text-xs text-muted-text">{card.detail}</p>
                         </article>
                     ))}
                 </section>
 
+                <section aria-labelledby="moderator-approvals-title" className="mt-5 rounded-2xl border border-border bg-warning-bg/80 p-5 shadow-[var(--surface-shadow)] sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-warning">Access requests</p>
+                            <h2 id="moderator-approvals-title" className="mt-1 text-lg font-semibold text-ink">Moderator accounts awaiting approval</h2>
+                        </div>
+                        <span className="rounded-full bg-warning-bg px-3 py-1 text-sm font-bold text-warning">{pendingModerators.length} pending</span>
+                    </div>
+                    {pendingModerators.length ? (
+                        <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
+                            {pendingModerators.map((moderator) => (
+                                <li key={moderator.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                                    <div>
+                                        <p className="font-semibold text-ink">{moderator.name}</p>
+                                        <p className="text-sm text-muted-text">{moderator.email}</p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        className="bg-primary text-surface hover:bg-primary-hover"
+                                        onClick={() => router.post(`/admin/moderators/${moderator.id}/activate`, {}, { preserveScroll: true })}
+                                    >
+                                        Activate Moderator
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="mt-3 text-sm text-muted-text">There are no moderator accounts waiting for approval.</p>
+                    )}
+                </section>
+
                 <section aria-label="Dashboard analytics" className="mt-5 grid gap-5 lg:grid-cols-[1.45fr_0.85fr]">
-                    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:p-6">
+                    <article className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-6">
                         <div className="flex items-start justify-between gap-4">
                             <div>
-                                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Activity</p>
-                                <h2 className="mt-1 text-lg font-semibold text-slate-950">Generated papers</h2>
+                                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Activity</p>
+                                <h2 className="mt-1 text-lg font-semibold text-ink">Generated papers</h2>
                             </div>
-                            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Last 7 days</span>
+                            <span className="rounded-full bg-background px-3 py-1 text-xs font-medium text-muted-text">Last 7 days</span>
                         </div>
                         <div className="mt-6 flex h-48 items-end gap-2 sm:gap-4">
                             {analytics.generatedTrend.map((item) => (
                                 <div key={item.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                                    <span className="text-xs font-semibold text-slate-700">{item.value || ''}</span>
-                                    <div className="flex h-36 w-full items-end rounded-lg bg-slate-100 px-1.5">
+                                    <span className="text-xs font-semibold text-ink">{item.value || ''}</span>
+                                    <div className="flex h-36 w-full items-end rounded-lg bg-background px-1.5">
                                         <div
-                                            className="w-full rounded-md bg-blue-800 transition-[height] duration-500"
+                                            className="w-full rounded-md bg-primary transition-[height] duration-500"
                                             style={{ height: `${Math.max((item.value / trendMax) * 100, item.value ? 8 : 2)}%` }}
                                             title={`${item.value} paper${item.value === 1 ? '' : 's'} on ${item.date}`}
                                         />
                                     </div>
-                                    <span className="text-[11px] font-medium text-slate-500">{item.label}</span>
+                                    <span className="text-[11px] font-medium text-muted-text">{item.label}</span>
                                 </div>
                             ))}
                         </div>
                     </article>
 
-                    <article className="rounded-2xl border border-slate-200 bg-slate-950 p-5 text-white shadow-[0_12px_30px_rgba(15,23,42,0.12)] sm:p-6">
+                    <article className="dashboard-paper-status-card rounded-2xl border border-border bg-navy p-5 text-surface shadow-[var(--surface-shadow)] sm:p-6">
                         <div className="flex items-start justify-between gap-4">
                             <div>
-                                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Portfolio</p>
+                                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-surface/80">Generated</p>
                                 <h2 className="mt-1 text-lg font-semibold">Paper status</h2>
                             </div>
-                            <span className="text-2xl font-semibold">{statusTotal}</span>
+                            <span className="rounded-full bg-surface/10 px-3 py-1 text-xs font-semibold text-surface/80">
+                                {summary.papersGenerated} total
+                            </span>
                         </div>
-                        <div className="mt-7 space-y-5">
-                            {analytics.paperStatuses.length > 0 ? analytics.paperStatuses.map((item, index) => (
-                                <div key={item.label}>
-                                    <div className="mb-2 flex justify-between gap-3 text-xs">
-                                        <span className="text-slate-300">{item.label}</span>
-                                        <span className="font-semibold text-white">{item.value}</span>
+                        <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:justify-center sm:gap-8">
+                            {paperStatusTotal > 0 ? (
+                                <>
+                                    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`Paper status distribution: ${paperStatusTotal} papers`}>
+                                        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+                                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgb(255 255 255 / 0.12)" strokeWidth="12" />
+                                            {analytics.paperStatuses.map((item) => {
+                                                const segmentLength = (item.value / paperStatusTotal) * chartCircumference;
+                                                const dashOffset = chartOffset;
+                                                chartOffset += segmentLength;
+
+                                                return (
+                                                    <circle
+                                                        key={item.label}
+                                                        cx="50"
+                                                        cy="50"
+                                                        r="42"
+                                                        fill="none"
+                                                        stroke={paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')] ?? '#60a5fa'}
+                                                        strokeWidth="12"
+                                                        strokeDasharray={`${segmentLength} ${chartCircumference - segmentLength}`}
+                                                        strokeDashoffset={-dashOffset}
+                                                    />
+                                                );
+                                            })}
+                                        </svg>
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                            <span className="text-3xl font-semibold leading-none text-surface">{paperStatusTotal}</span>
+                                            <span className="mt-1 text-[11px] text-surface/70">papers</span>
+                                        </div>
                                     </div>
-                                    <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                                        <div
-                                            className={`h-full rounded-full ${index === 0 ? 'bg-blue-400' : 'bg-amber-300'}`}
-                                            style={{ width: `${statusTotal ? (item.value / statusTotal) * 100 : 0}%` }}
-                                        />
-                                    </div>
-                                </div>
-                            )) : <p className="text-sm text-slate-400">No examination papers yet.</p>}
+                                    <ul className="w-full space-y-2 sm:max-w-52" aria-label="Paper status legend">
+                                        {analytics.paperStatuses.map((item) => (
+                                            <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
+                                                <span className="flex min-w-0 items-center gap-2 text-surface/80">
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                                        style={{ backgroundColor: paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')] ?? '#60a5fa' }}
+                                                    />
+                                                    <span className="truncate">{item.label}</span>
+                                                </span>
+                                                <span className="shrink-0 font-semibold text-surface">{item.value}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
+                            ) : <p className="py-8 text-sm text-surface/70">No examination papers yet.</p>}
                         </div>
+                        <dl className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-surface/10 pt-4">
+                            <div className="min-w-0">
+                                <dt className="text-[11px] font-medium uppercase tracking-wide text-surface">Template</dt>
+                                <dd className="mt-1 truncate text-sm font-medium text-surface" title={template?.name ?? 'Not configured'}>
+                                    {template?.name ?? 'Not configured'}
+                                </dd>
+                                {template?.version !== null && template?.version !== undefined && (
+                                    <dd className="mt-0.5 text-xs text-surface">Version {template.version}</dd>
+                                )}
+                            </div>
+                            <div className="text-right">
+                                <dt className="text-[11px] font-medium uppercase tracking-wide text-surface">Courses</dt>
+                                <dd className="mt-1 text-sm font-semibold text-surface">{summary.courses}</dd>
+                            </div>
+                            <div className="text-right">
+                                <dt className="text-[11px] font-medium uppercase tracking-wide text-surface">Questions</dt>
+                                <dd className="mt-1 text-sm font-semibold text-surface">{summary.questions}</dd>
+                            </div>
+                        </dl>
                     </article>
                 </section>
 
-                <section aria-labelledby="course-activity-heading" className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.05)] sm:p-6">
+                <section aria-labelledby="course-activity-heading" className="mt-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-6">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Question bank</p>
-                            <h2 id="course-activity-heading" className="mt-1 text-lg font-semibold text-slate-950">Questions by course</h2>
+                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Question bank</p>
+                            <h2 id="course-activity-heading" className="mt-1 text-lg font-semibold text-ink">Questions by course</h2>
                         </div>
-                        <Link href="/admin/courses" className="text-sm font-semibold text-blue-800 underline-offset-4 hover:underline">View courses</Link>
+                        <Link href="/admin/courses" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">View courses</Link>
                     </div>
                     {analytics.questionsByCourse.length > 0 ? (
                         <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                             {analytics.questionsByCourse.map((item) => (
                                 <div key={item.label}>
                                     <div className="mb-2 flex items-center justify-between text-xs">
-                                        <span className="font-semibold text-slate-700">{item.label}</span>
-                                        <span className="text-slate-500">{item.value} questions</span>
+                                        <span className="font-semibold text-ink">{item.label}</span>
+                                        <span className="text-muted-text">{item.value} questions</span>
                                     </div>
-                                    <div className="h-3 rounded-full bg-slate-100">
-                                        <div className="h-3 rounded-full bg-blue-200" style={{ width: `${Math.max((item.value / courseMax) * 100, 4)}%` }} />
+                                    <div className="h-3 rounded-full bg-background">
+                                        <div className="h-3 rounded-full bg-primary-tint" style={{ width: `${Math.max((item.value / courseMax) * 100, 4)}%` }} />
                                     </div>
                                 </div>
                             ))}
                         </div>
-                    ) : <p className="mt-5 text-sm text-slate-600">No accessible questions are available yet.</p>}
+                    ) : <p className="mt-5 text-sm text-muted-text">No accessible questions are available yet.</p>}
                 </section>
 
-                <section aria-labelledby="default-template-heading" className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+                <section aria-labelledby="default-template-heading" className="mt-5 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--surface-shadow)]">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-background/70 px-5 py-4 sm:px-6">
+                        <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h2 id="default-template-heading" className="text-lg font-semibold text-slate-950">
-                                    Default paper format
-                                </h2>
-                                {template?.status && (
-                                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                                        template.status === 'Approved'
-                                            ? 'bg-blue-50 text-blue-900'
-                                            : 'bg-slate-100 text-slate-700'
-                                    }`}>
-                                        {template.status}
-                                    </span>
-                                )}
+                                <h2 id="default-template-heading" className="text-lg font-semibold text-ink">Paper Format</h2>
                             </div>
+                            <p className="mt-1 text-sm text-muted-text">The format currently used for new examination papers.</p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
                             {template?.previewUrl ? (
-                                <Button asChild type="button" variant="outline" size="sm">
-                                    <a href={template.previewUrl} target="_blank" rel="noreferrer">Preview PDF</a>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => showPreview(template.name, template.version, template.previewUrl)}
+                                >
+                                    Preview
                                 </Button>
                             ) : (
-                                <Button type="button" variant="outline" size="sm" disabled title="No completed PDF exists for this template version yet.">
-                                    Preview PDF
+                                <Button type="button" variant="outline" size="sm" disabled title="No saved template version is available to preview yet.">
+                                    Preview
                                 </Button>
                             )}
                             <Button asChild type="button" size="sm">
-                                <Link href={template ? `/admin/templates/${template.id}/edit` : '/admin/templates'}>
-                                    Edit Template
-                                </Link>
+                                <Link href={template ? `/admin/templates/${template.id}/edit` : '/admin/templates'}>Edit Template</Link>
                             </Button>
                         </div>
                     </div>
-                    <p className="mt-2 text-xs text-slate-500">
-                        PDF previews are completed examination papers generated with the recorded template version.
-                    </p>
 
-                    {template ? (
-                        <>
-                            <div className="mt-4">
-                                <h3 className="text-sm font-semibold text-slate-900">
-                                    {template.name}
-                                    {template.version !== null && (
-                                        <span className="ml-1 font-normal text-slate-600">Version {template.version}</span>
-                                    )}
-                                </h3>
-                                <p className="mt-1 text-xs text-slate-500">
-                                    {template.updatedAt ? formatDate(template.updatedAt) : 'Date unavailable'}
-                                    {template.editor ? `, updated by ${template.editor}` : ''}
-                                </p>
-                            </div>
+                    <div className="p-5 sm:p-6">
+                        {template ? (
+                            <>
+                                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/15 bg-primary-tint/40 p-4 sm:px-5">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Current default</p>
+                                        <h3 className="mt-1 break-words text-base font-semibold text-navy">
+                                            {template.name}
+                                            {template.version !== null && <span className="ml-2 text-sm font-medium text-muted-text">Version {template.version}</span>}
+                                        </h3>
+                                        <p className="mt-1 text-xs text-muted-text">
+                                            Updated {template.updatedAt ? formatDate(template.updatedAt) : 'date unavailable'}
+                                            {template.editor ? ` by ${template.editor}` : ''}
+                                        </p>
+                                    </div>
+                                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-primary shadow-sm" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                                            <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" />
+                                            <path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7" />
+                                        </svg>
+                                    </span>
+                                </div>
 
-                            {template.settings.length > 0 ? (
-                                <dl className="mt-4 grid gap-4 border-b border-slate-100 pb-4 sm:grid-cols-2 lg:grid-cols-4">
-                                    {template.settings.map((setting) => (
-                                        <div key={setting.label} className="min-w-0">
-                                            <dt className="text-xs font-medium text-slate-500">{setting.label}</dt>
-                                            <dd className="mt-1 break-words text-sm text-slate-800">{setting.value || 'Not set'}</dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                            ) : (
-                                <p className="mt-4 border-b border-slate-100 pb-4 text-sm text-slate-600">
-                                    No formatting settings are stored for this template.
-                                </p>
-                            )}
-
-                            <div className="pt-4">
-                                <h3 className="text-sm font-semibold text-slate-900">Version history</h3>
-                                {template.versions.length > 0 ? (
-                                    <ol className="mt-2 divide-y divide-slate-100">
-                                        {template.versions.map((version) => (
-                                            <li key={version.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1">
-                                                <div>
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <p className="text-sm font-medium text-slate-900">Version {version.number}</p>
-                                                        {version.isCurrent && (
-                                                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-900">
-                                                                Current
-                                                            </span>
-                                                        )}
-                                                        <span className="text-xs text-slate-500">{version.status}</span>
-                                                    </div>
-                                                    <p className="mt-1 text-xs text-slate-500">
-                                                        {formatDate(version.updatedAt)}
-                                                        {version.editor ? `, ${version.editor}` : ''}
-                                                    </p>
-                                                </div>
-                                                {version.previewUrl ? (
-                                                    <a
-                                                        href={version.previewUrl}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="text-sm font-medium text-blue-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
-                                                    >
-                                                        Preview
-                                                    </a>
-                                                ) : (
-                                                    <span className="text-xs text-slate-400">No PDF available</span>
-                                                )}
-                                            </li>
+                                {template.settings.length > 0 ? (
+                                    <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                        {template.settings.map((setting) => (
+                                            <div key={setting.label} className="min-w-0 rounded-lg border border-border bg-surface px-3.5 py-3">
+                                                <dt className="text-xs font-medium text-muted-text">{setting.label}</dt>
+                                                <dd className="mt-1.5 break-words text-sm font-medium text-ink">{setting.value || 'Not set'}</dd>
+                                            </div>
                                         ))}
-                                    </ol>
+                                    </dl>
                                 ) : (
-                                    <p className="mt-2 text-sm text-slate-600">No template versions are available.</p>
+                                    <p className="mt-4 rounded-lg border border-dashed border-border px-4 py-5 text-sm text-muted-text">
+                                        No formatting settings are stored for this template.
+                                    </p>
                                 )}
-                            </div>
-                            <p className="mt-3 text-xs text-slate-500">
-                                Template editing is not configured yet. Existing generated papers keep their recorded template version.
-                            </p>
-                        </>
-                    ) : (
-                        <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
-                            <p className="text-sm font-medium text-slate-800">No default examination template is configured.</p>
-                            <p className="mt-1 text-sm text-slate-600">
-                                Create a template definition to configure examination paper versions.
-                            </p>
-                        </div>
-                    )}
 
-                    <nav aria-label="Dashboard shortcuts" className="mt-5 flex flex-wrap gap-3 border-t border-slate-100 pt-4">
-                        <Link href="/admin/courses" className="text-sm font-medium text-blue-800 underline-offset-4 hover:underline">
-                            Manage courses
-                        </Link>
-                        <Link href="/admin/templates" className="text-sm font-medium text-blue-800 underline-offset-4 hover:underline">
-                            Manage templates
-                        </Link>
-                        <Link href="/admin/papers" className="text-sm font-medium text-blue-800 underline-offset-4 hover:underline">
-                            Manage examination papers
-                        </Link>
-                    </nav>
+                                <div className="mt-5 border-t border-border pt-5">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <h3 className="text-sm font-semibold text-ink">Version history</h3>
+                                    </div>
+                                    {template.versions.length > 0 ? (
+                                        <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+                                            {template.versions.map((version) => (
+                                                <li key={version.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3.5 py-3">
+                                                    <div className="min-w-0">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <p className="text-sm font-semibold text-ink">Version {version.number}</p>
+                                                            {version.isCurrent && (
+                                                                <span className="rounded-full bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success">Active</span>
+                                                            )}
+                                                        </div>
+                                                        <p className="mt-1 truncate text-xs text-muted-text">
+                                                            {formatDate(version.updatedAt)}
+                                                            {version.editor ? `, ${version.editor}` : ''}
+                                                        </p>
+                                                    </div>
+                                                    {version.previewUrl ? (
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Preview version ${version.number} of ${template.name}`}
+                                                            onClick={() => showPreview(template.name, version.number, version.previewUrl)}
+                                                            className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                        >
+                                                            Preview
+                                                        </button>
+                                                    ) : (
+                                                        <span className="shrink-0 text-xs text-muted-text">Preview unavailable</span>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    ) : (
+                                        <p className="mt-2 text-sm text-muted-text">No template versions are available.</p>
+                                    )}
+                                </div>
+                                <p className="mt-4 text-xs leading-5 text-muted-text">
+                                    Editing a template creates a new version. Previously generated lecturer papers keep their recorded template version.
+                                </p>
+                            </>
+                        ) : (
+                            <div className="rounded-lg border border-dashed border-border bg-background px-4 py-6 text-center">
+                                <p className="text-sm font-medium text-ink">No default examination template is configured.</p>
+                                <p className="mt-1 text-sm text-muted-text">
+                                    Create a template definition to configure examination paper versions.
+                                </p>
+                            </div>
+                        )}
+                    </div>
                 </section>
             </div>
+            {preview && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-3 sm:p-6"
+                    role="presentation"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setPreview(null);
+                    }}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="dashboard-template-preview-title"
+                        className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl"
+                    >
+                        <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
+                            <h2 id="dashboard-template-preview-title" className="min-w-0 truncate font-semibold text-ink">
+                                PDF preview · {preview.templateName}
+                                {preview.versionNumber !== null ? ` · Version ${preview.versionNumber}` : ''}
+                            </h2>
+                            <Button type="button" variant="outline" size="sm" autoFocus onClick={() => setPreview(null)}>
+                                Close
+                            </Button>
+                        </header>
+                        <div className="min-h-0 flex-1 overflow-hidden p-3 sm:p-5">
+                            <PdfReviewViewer
+                                url={preview.url}
+                                annotations={[]}
+                                onTextSelected={() => undefined}
+                                onRemoveAnnotation={() => undefined}
+                                onUndo={() => undefined}
+                                mode="preview"
+                            />
+                        </div>
+                    </section>
+                </div>
+            )}
         </main>
     );
 }

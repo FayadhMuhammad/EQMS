@@ -2,11 +2,16 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import { lazy, Suspense, useRef, useState, type DragEvent, type FormEvent } from 'react';
 
 import { LecturerNavigation } from '@/components/lecturer/Navigation';
-import { Button } from '@/components/ui/button';
+import { Button as SharedButton, type ButtonProps } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/ui/select-field';
 import { formatMarks } from '@/lib/formatMarks';
+import { cn } from '@/lib/utils';
+
+function Button(props: ButtonProps) {
+    return <SharedButton {...props} className={cn(props.className, 'hover:translate-y-0 active:translate-y-0')} />;
+}
 
 interface CourseOption {
     id: number;
@@ -107,22 +112,6 @@ function newQuestion(type: QuestionDraft['type']): QuestionDraft {
     };
 }
 
-function fileAsDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('The selected image could not be read.'));
-        reader.onload = () => {
-            if (typeof reader.result === 'string') resolve(reader.result);
-            else reject(new Error('The selected image could not be read.'));
-        };
-        reader.readAsDataURL(file);
-    });
-}
-
-function escapeAttribute(value: string): string {
-    return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
-
 function fieldError(errors: Record<string, string>, path: string): string | undefined {
     return errors[path];
 }
@@ -135,7 +124,7 @@ function DragHandle({ onDragStart }: { onDragStart: (event: DragEvent<HTMLButton
             onDragStart={onDragStart}
             aria-label="Drag to reorder block"
             title="Drag to reorder"
-            className="cursor-grab touch-none rounded-md p-2 text-slate-500 hover:bg-slate-100 active:cursor-grabbing"
+            className="cursor-grab touch-none rounded-md p-2 text-muted-text hover:bg-background active:cursor-grabbing"
         >
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-4">
                 <circle cx="3" cy="4" r="1" />
@@ -197,17 +186,13 @@ export default function Create() {
         content_blocks: [{ id: 'question-block-1', type: 'question', questionId: editingQuestion ? String(editingQuestion.id) : 'question-1' }],
     });
     const [confirmingSave, setConfirmingSave] = useState(false);
-    const [imageError, setImageError] = useState('');
-    const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [draggedBlockId, setDraggedBlockId] = useState<string | null>(null);
-    const editors = useRef<Record<string, { element: HTMLDivElement; insertContent: (content: string) => void } | null>>({});
-    const imageInputs = useRef<Record<string, HTMLInputElement | null>>({});
     const submissionInFlight = useRef(false);
     const selectedCourse = courses.find((course) => String(course.id) === data.course_id);
     const departmentOptions = [
         ...departments.map((department) => ({ id: String(department.id), name: department.name })),
         ...(courses.some((course) => course.department_id === null)
-            ? [{ id: 'unassigned', name: 'Unassigned department' }]
+            ? [{ id: 'unassigned', name: 'School of Computing' }]
             : []),
     ];
     const departmentCourses = data.department_id
@@ -293,38 +278,6 @@ export default function Create() {
         });
     };
 
-    const addImage = async (questionId: string, file: File) => {
-        if (file.size > 5 * 1024 * 1024) {
-            setImageError('Choose an image no larger than 5 MB.');
-            return;
-        }
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-            setImageError('Choose a JPG, PNG, or WebP image.');
-            return;
-        }
-
-        try {
-            const token = crypto.randomUUID().replaceAll('-', '');
-            const dataUrl = await fileAsDataUrl(file);
-            const editor = editors.current[questionId];
-            if (!editor) {
-                setImageError('The question editor is still loading. Try again shortly.');
-                return;
-            }
-
-            editor.insertContent(
-                `<p><img src="${dataUrl}" data-eqms-token="${token}" alt="${escapeAttribute(file.name)}"></p>`,
-            );
-            updateQuestion(questionId, (question) => ({
-                ...question,
-                image_files: { ...question.image_files, [token]: file },
-            }));
-            setImageError('');
-        } catch (error) {
-            setImageError(error instanceof Error ? error.message : 'The selected image could not be inserted.');
-        }
-    };
-
     const requestSave = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         setConfirmingSave(true);
@@ -383,13 +336,13 @@ export default function Create() {
     };
 
     return (
-        <main className="min-w-0 flex-1 bg-slate-50 text-slate-900">
+        <main className="workspace-page no-card-lift min-w-0 flex-1 bg-background text-ink">
             <LecturerNavigation />
             <div className="mx-auto w-full max-w-4xl px-4 py-7 pb-12 sm:px-6 sm:py-9 sm:pb-16">
                 <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-800">Lecturer workspace</p>
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Lecturer workspace</p>
+                        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
                             {editingQuestion ? 'Edit question' : 'Write a question'}
                         </h1>
                     </div>
@@ -397,7 +350,7 @@ export default function Create() {
 
                 <form onSubmit={requestSave} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_4.5rem]">
                     <div className="min-w-0 space-y-4">
-                    <section aria-label="Question course selection" className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[3fr_7fr] sm:gap-4 sm:p-5">
+                    <section aria-label="Question course selection" className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 shadow-[var(--surface-shadow)] sm:grid-cols-[3fr_7fr] sm:gap-4 sm:p-5">
                         <div className="min-w-0">
                             <Label htmlFor="department-select">Department</Label>
                             <SelectField
@@ -418,7 +371,7 @@ export default function Create() {
                                     <option key={department.id} value={department.id}>{department.name}</option>
                                 ))}
                             </SelectField>
-                            {errors.department_id && <p className="mt-1.5 text-sm text-red-700" role="alert">{errors.department_id}</p>}
+                            {errors.department_id && <p className="mt-1.5 text-sm text-danger" role="alert">{errors.department_id}</p>}
                         </div>
                         <div className="min-w-0">
                             <Label htmlFor="paper-course">Course</Label>
@@ -440,10 +393,10 @@ export default function Create() {
                                     <option key={course.id} value={course.id}>{course.code} - {course.title}</option>
                                 ))}
                             </SelectField>
-                            {errors.course_id && <p className="mt-1.5 text-sm text-red-700" role="alert">{errors.course_id}</p>}
+                            {errors.course_id && <p className="mt-1.5 text-sm text-danger" role="alert">{errors.course_id}</p>}
                         </div>
                         {courses.length === 0 && (
-                            <p className="sm:col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
+                            <p className="sm:col-span-2 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning" role="status">
                                 No courses are available. Ask an administrator to add a course before creating questions.
                             </p>
                         )}
@@ -484,7 +437,7 @@ export default function Create() {
                                     key={block.id}
                                     {...dragProps}
                                     aria-labelledby={`${question.id}-heading`}
-                                    className={`relative min-w-0 rounded-xl border border-slate-200 bg-white px-5 pb-5 pt-10 shadow-sm sm:px-6 sm:pb-6 ${draggedBlockId === block.id ? 'opacity-60' : ''}`}
+                                    className={`relative min-w-0 rounded-xl border border-border bg-surface px-5 pb-5 pt-10 shadow-[var(--surface-shadow)] sm:px-6 sm:pb-6 ${draggedBlockId === block.id ? 'opacity-60' : ''}`}
                                 >
                                     <div className="absolute left-1/2 top-1 -translate-x-1/2">
                                         <DragHandle
@@ -503,26 +456,13 @@ export default function Create() {
                                         onClick={() => removeBlock(block.id)}
                                         aria-label={`Remove question ${questionNumber}`}
                                         title={`Remove question ${questionNumber}`}
-                                        className="absolute right-3 top-2 text-slate-500 hover:bg-red-50 hover:text-red-700"
+                                        className="absolute right-3 top-2 text-muted-text hover:bg-danger-bg hover:text-danger"
                                     >
                                         <TrashIcon />
                                     </Button>
-                                    <h2 id={`${question.id}-heading`} className="mb-5 text-lg font-semibold text-slate-900">
+                                    <h2 id={`${question.id}-heading`} className="mb-5 text-lg font-semibold text-ink">
                                         Question {questionNumber}
                                     </h2>
-                                    <input
-                                        ref={(element) => { imageInputs.current[question.id] = element; }}
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp"
-                                        className="sr-only"
-                                        aria-label={`Choose image for question ${questionNumber}`}
-                                        onChange={(event) => {
-                                            const file = event.target.files?.[0];
-                                            if (file) void addImage(question.id, file);
-                                            event.currentTarget.value = '';
-                                        }}
-                                    />
-
                                     <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-[1.1fr_0.65fr_0.75fr_1.2fr_0.85fr]">
                                         <div className="min-w-0">
                                             <Label htmlFor={`${question.id}-type`}>Question type</Label>
@@ -538,7 +478,7 @@ export default function Create() {
                                                 <option value="">Select a type</option>
                                                 {questionTypes.map((type) => <option key={type.key} value={type.key}>{type.name}</option>)}
                                             </SelectField>
-                                            {typeError && <p className="mt-1 text-sm text-red-700" role="alert">{typeError}</p>}
+                                            {typeError && <p className="mt-1 text-sm text-danger" role="alert">{typeError}</p>}
                                         </div>
                                         <div className="min-w-0">
                                             <Label htmlFor={`${question.id}-marks`}>Marks</Label>
@@ -553,10 +493,10 @@ export default function Create() {
                                                 readOnly={question.parts.length > 0}
                                                 onChange={(event) => updateQuestion(question.id, (item) => ({ ...item, default_marks: event.target.value }))}
                                                 aria-invalid={Boolean(marksError)}
-                                                className={`mt-1.5 h-10 px-2.5 text-sm ${question.parts.length > 0 ? 'bg-slate-100' : ''}`}
+                                                className={`mt-1.5 h-10 px-2.5 text-sm ${question.parts.length > 0 ? 'bg-background' : ''}`}
                                             />
-                                            {question.parts.length > 0 && <p className="mt-1 text-xs text-slate-500">Calculated from the part marks.</p>}
-                                            {marksError && <p className="mt-1 text-sm text-red-700" role="alert">{marksError}</p>}
+                                            {question.parts.length > 0 && <p className="mt-1 text-xs text-muted-text">Calculated from the part marks.</p>}
+                                            {marksError && <p className="mt-1 text-sm text-danger" role="alert">{marksError}</p>}
                                         </div>
                                         <div className="min-w-0">
                                             <Label htmlFor={`${question.id}-clo`}>CLO</Label>
@@ -575,7 +515,7 @@ export default function Create() {
                                                 ))}
                                             </SelectField>
                                             {fieldError(errorMap, `questions.${index}.clo_id`) && (
-                                                <p className="mt-1 text-sm text-red-700" role="alert">
+                                                <p className="mt-1 text-sm text-danger" role="alert">
                                                     {fieldError(errorMap, `questions.${index}.clo_id`)}
                                                 </p>
                                             )}
@@ -597,7 +537,7 @@ export default function Create() {
                                                 ))}
                                             </SelectField>
                                             {fieldError(errorMap, `questions.${index}.topic_id`) && (
-                                                <p className="mt-1 text-sm text-red-700" role="alert">
+                                                <p className="mt-1 text-sm text-danger" role="alert">
                                                     {fieldError(errorMap, `questions.${index}.topic_id`)}
                                                 </p>
                                             )}
@@ -618,7 +558,7 @@ export default function Create() {
                                                 <option value="Hard">Hard</option>
                                             </SelectField>
                                             {fieldError(errorMap, `questions.${index}.difficulty_level`) && (
-                                                <p className="mt-1 text-sm text-red-700" role="alert">
+                                                <p className="mt-1 text-sm text-danger" role="alert">
                                                     {fieldError(errorMap, `questions.${index}.difficulty_level`)}
                                                 </p>
                                             )}
@@ -627,29 +567,24 @@ export default function Create() {
 
                                     <div className="mt-5 min-w-0">
                                         <Label htmlFor={`${question.id}-prompt`}>Question text</Label>
-                                        <div className={`mt-1.5 min-w-0 overflow-hidden ${promptError ? 'border-b border-red-600' : ''}`}>
-                                            <Suspense fallback={<div className="flex h-48 items-center justify-center text-sm text-slate-500" role="status">Loading question editor…</div>}>
+                                        <div className={`mt-1.5 min-w-0 overflow-hidden ${promptError ? 'border-b border-danger' : ''}`}>
+                                            <Suspense fallback={<div className="flex h-48 items-center justify-center text-sm text-muted-text" role="status">Loading question editor…</div>}>
                                                 <QuestionRichTextEditor
                                                     id={`${question.id}-prompt`}
                                                     value={question.prompt_text}
                                                     onChange={(content) => updateQuestion(question.id, (item) => ({ ...item, prompt_text: content }))}
-                                                    onEditorInit={(editor) => {
-                                                        editors.current[question.id] = editor;
-                                                    }}
-                                                    onEditorFocus={() => setActiveQuestionId(question.id)}
                                                     placeholder="Write your question"
                                                     height={220}
                                                 />
                                             </Suspense>
                                         </div>
-                                        {promptError && <p className="mt-1.5 text-sm text-red-700" role="alert">{promptError}</p>}
-                                        {imageError && <p className="mt-1 text-sm text-red-700" role="alert">{imageError}</p>}
+                                        {promptError && <p className="mt-1.5 text-sm text-danger" role="alert">{promptError}</p>}
                                     </div>
 
-                                    <fieldset className="mt-6 border-t border-slate-200 pt-5">
-                                        <legend className="text-sm font-semibold text-slate-900">Question parts</legend>
+                                    <fieldset className="mt-6 border-t border-border pt-5">
+                                        <legend className="text-sm font-semibold text-ink">Question parts</legend>
                                         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-                                            <p className="text-xs text-slate-600">Add parts such as (a), (b), and (c). Part marks determine the question total.</p>
+                                            <p className="text-xs text-muted-text">Add parts such as (a), (b), and (c). Part marks determine the question total.</p>
                                             <Button
                                                 type="button"
                                                 variant="secondary"
@@ -674,9 +609,9 @@ export default function Create() {
                                                 {question.parts.map((part, partIndex) => {
                                                     const estimatedSpace = Math.max(5, (Number(part.marks) || 0) * 2.5);
                                                     return (
-                                                        <div key={part.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                                                        <div key={part.id} className="rounded-lg border border-border bg-background p-4">
                                                             <div className="mb-3 flex items-center justify-between gap-3">
-                                                                <h3 className="text-sm font-semibold text-slate-800">
+                                                                <h3 className="text-sm font-semibold text-ink">
                                                                     Part ({String.fromCharCode(97 + partIndex)})
                                                                 </h3>
                                                                 <div className="flex items-center gap-1">
@@ -717,7 +652,7 @@ export default function Create() {
                                                                             question.id,
                                                                             question.parts.filter((_, currentIndex) => currentIndex !== partIndex),
                                                                         )}
-                                                                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                                                                        className="text-danger hover:bg-danger-bg hover:text-danger"
                                                                     >
                                                                         <TrashIcon />
                                                                     </Button>
@@ -732,11 +667,11 @@ export default function Create() {
                                                                 onChange={(event) => updateParts(question.id, question.parts.map((item, currentIndex) =>
                                                                     currentIndex === partIndex ? { ...item, text: event.target.value } : item,
                                                                 ))}
-                                                                className="mt-1.5 min-h-20 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                                                                className="mt-1.5 min-h-20 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                                                 aria-invalid={Boolean(fieldError(errorMap, `questions.${index}.parts.${partIndex}.text`))}
                                                             />
                                                             {fieldError(errorMap, `questions.${index}.parts.${partIndex}.text`) && (
-                                                                <p className="mt-1 text-sm text-red-700" role="alert">
+                                                                <p className="mt-1 text-sm text-danger" role="alert">
                                                                     {fieldError(errorMap, `questions.${index}.parts.${partIndex}.text`)}
                                                                 </p>
                                                             )}
@@ -758,7 +693,7 @@ export default function Create() {
                                                                         aria-invalid={Boolean(fieldError(errorMap, `questions.${index}.parts.${partIndex}.marks`))}
                                                                     />
                                                                     {fieldError(errorMap, `questions.${index}.parts.${partIndex}.marks`) && (
-                                                                        <p className="mt-1 text-sm text-red-700" role="alert">
+                                                                        <p className="mt-1 text-sm text-danger" role="alert">
                                                                             {fieldError(errorMap, `questions.${index}.parts.${partIndex}.marks`)}
                                                                         </p>
                                                                     )}
@@ -780,11 +715,11 @@ export default function Create() {
                                                                         aria-invalid={Boolean(fieldError(errorMap, `questions.${index}.parts.${partIndex}.answer_space_cm`))}
                                                                     />
                                                                     {fieldError(errorMap, `questions.${index}.parts.${partIndex}.answer_space_cm`) && (
-                                                                        <p className="mt-1 text-sm text-red-700" role="alert">
+                                                                        <p className="mt-1 text-sm text-danger" role="alert">
                                                                             {fieldError(errorMap, `questions.${index}.parts.${partIndex}.answer_space_cm`)}
                                                                         </p>
                                                                     )}
-                                                                    <p className="mt-1 text-xs text-slate-500">Leave blank to use the template estimate.</p>
+                                                                    <p className="mt-1 text-xs text-muted-text">Leave blank to use the template estimate.</p>
                                                                 </div>
                                                             </div>
                                                             <div className="mt-3">
@@ -796,11 +731,11 @@ export default function Create() {
                                                                     onChange={(event) => updateParts(question.id, question.parts.map((item, currentIndex) =>
                                                                         currentIndex === partIndex ? { ...item, suggested_answer: event.target.value } : item,
                                                                     ))}
-                                                                    className="mt-1.5 min-h-16 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                                                                    className="mt-1.5 min-h-16 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                                                     aria-invalid={Boolean(fieldError(errorMap, `questions.${index}.parts.${partIndex}.suggested_answer`))}
                                                                 />
                                                                 {fieldError(errorMap, `questions.${index}.parts.${partIndex}.suggested_answer`) && (
-                                                                    <p className="mt-1 text-sm text-red-700" role="alert">
+                                                                    <p className="mt-1 text-sm text-danger" role="alert">
                                                                         {fieldError(errorMap, `questions.${index}.parts.${partIndex}.suggested_answer`)}
                                                                     </p>
                                                                 )}
@@ -813,18 +748,18 @@ export default function Create() {
                                     </fieldset>
 
                                     {question.type === 'essay' && (
-                                        <details className="essay-answer-disclosure mt-5 min-w-0 rounded-lg border border-slate-200 bg-slate-50/60">
-                                            <summary className="flex cursor-pointer list-none flex-col items-center justify-center gap-0 px-4 py-2 text-center text-sm font-semibold leading-5 text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+                                        <details className="essay-answer-disclosure mt-5 min-w-0 rounded-lg border border-border bg-background/60">
+                                            <summary className="flex cursor-pointer list-none flex-col items-center justify-center gap-0 px-4 py-2 text-center text-sm font-semibold leading-5 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                                                 <span>Suggested answer</span>
-                                                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="essay-answer-chevron size-3.5 text-slate-500">
+                                                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="essay-answer-chevron size-3.5 text-muted-text">
                                                     <path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
                                                 </svg>
                                             </summary>
-                                            <div className="grid min-w-0 gap-5 border-t border-slate-200 p-4">
+                                            <div className="grid min-w-0 gap-5 border-t border-border p-4">
                                                 <div className="min-w-0">
                                                     <Label htmlFor={`${question.id}-suggested-answer`}>Answer and grading guidance</Label>
-                                                    <div className={`mt-1.5 min-w-0 overflow-hidden ${suggestedAnswerError ? 'border-b border-red-600' : ''}`}>
-                                                        <Suspense fallback={<div className="flex h-12 items-center justify-center text-sm text-slate-500" role="status">Loading text editor…</div>}>
+                                                    <div className={`mt-1.5 min-w-0 overflow-hidden ${suggestedAnswerError ? 'border-b border-danger' : ''}`}>
+                                                        <Suspense fallback={<div className="flex h-12 items-center justify-center text-sm text-muted-text" role="status">Loading text editor…</div>}>
                                                             <QuestionRichTextEditor
                                                                 id={`${question.id}-suggested-answer`}
                                                                 value={question.suggested_answer}
@@ -834,16 +769,16 @@ export default function Create() {
                                                             />
                                                         </Suspense>
                                                     </div>
-                                                    {suggestedAnswerError && <p className="mt-1.5 text-sm text-red-700" role="alert">{suggestedAnswerError}</p>}
+                                                    {suggestedAnswerError && <p className="mt-1.5 text-sm text-danger" role="alert">{suggestedAnswerError}</p>}
                                                 </div>
                                             </div>
                                         </details>
                                     )}
 
                                     {question.type === 'multiple_choice' && (
-                                        <fieldset className="mt-6 border-t border-slate-200 pt-5">
-                                            <legend className="text-sm font-semibold text-slate-900">Answer options</legend>
-                                            <p className="mt-1 text-xs text-slate-600">Choose the radio button beside the correct answer.</p>
+                                        <fieldset className="mt-6 border-t border-border pt-5">
+                                            <legend className="text-sm font-semibold text-ink">Answer options</legend>
+                                            <p className="mt-1 text-xs text-muted-text">Choose the radio button beside the correct answer.</p>
                                             <Button
                                                 type="button"
                                                 variant="ghost"
@@ -853,7 +788,7 @@ export default function Create() {
                                                     ...item,
                                                     options: [...item.options, { id: `option-${crypto.randomUUID()}`, text: '' }],
                                                 }))}
-                                                className="mb-2 h-8 px-2 text-slate-500/70 hover:bg-slate-100 hover:text-slate-800"
+                                                className="mb-2 h-8 px-2 text-muted-text/70 hover:bg-background hover:text-ink"
                                             >
                                                 <span aria-hidden="true" className="text-lg font-normal leading-none">+</span>
                                                 Add option
@@ -867,7 +802,7 @@ export default function Create() {
                                                             aria-label={`Mark option ${optionIndex + 1} as correct`}
                                                             checked={question.correct_option === optionIndex}
                                                             onChange={() => updateQuestion(question.id, (item) => ({ ...item, correct_option: optionIndex }))}
-                                                            className="size-4 shrink-0 accent-blue-800"
+                                                            className="size-4 shrink-0 accent-primary"
                                                         />
                                                         <Input
                                                             value={option.text}
@@ -898,14 +833,14 @@ export default function Create() {
                                                             })}
                                                             aria-label={`Remove option ${optionIndex + 1}`}
                                                             title={`Remove option ${optionIndex + 1}`}
-                                                            className="shrink-0 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                                                            className="shrink-0 text-muted-text hover:bg-danger-bg hover:text-danger"
                                                         >
                                                             <TrashIcon />
                                                         </Button>
                                                     </div>
                                                 ))}
                                             </div>
-                                            {(optionsError || correctError) && <p className="mt-2 text-sm text-red-700" role="alert">{optionsError ?? correctError}</p>}
+                                            {(optionsError || correctError) && <p className="mt-2 text-sm text-danger" role="alert">{optionsError ?? correctError}</p>}
                                         </fieldset>
                                     )}
 
@@ -914,17 +849,17 @@ export default function Create() {
                         })}
                     </div>
 
-                    {errors.questions && <p className="text-sm text-red-700" role="alert">{errors.questions}</p>}
+                    {errors.questions && <p className="text-sm text-danger" role="alert">{errors.questions}</p>}
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm font-medium text-slate-700">Total: {formatMarks(totalMarks)} marks</p>
+                        <p className="text-sm font-medium text-ink">Total: {formatMarks(totalMarks)} marks</p>
                     </div>
 
-                    <footer className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+                    <footer className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-end">
                         <Button asChild type="button" variant="secondary">
                             <Link href={editingQuestion ? `/lecturer/questions/${editingQuestion.id}` : '/lecturer/questions'}>Cancel</Link>
                         </Button>
                         <Button type="submit" disabled={processing || !data.course_id || questionTypes.length === 0} className="sm:min-w-36">
-                            {editingQuestion ? 'Save revision' : 'Save as Draft'}
+                            {editingQuestion ? 'Submit revision' : 'Submit for review'}
                         </Button>
                     </footer>
                     </div>
@@ -935,42 +870,27 @@ export default function Create() {
                                 <span aria-hidden="true" className="text-2xl font-normal leading-none">+</span>
                             </Button>
                         )}
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={!activeQuestionId}
-                            onClick={() => activeQuestionId && imageInputs.current[activeQuestionId]?.click()}
-                            aria-label="Add image to active question"
-                            title="Add image to active question"
-                        >
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-                                <rect x="3" y="3" width="18" height="18" rx="2" />
-                                <circle cx="8.5" cy="8.5" r="1.5" />
-                                <path d="m21 15-5-5L5 21" />
-                            </svg>
-                        </Button>
                     </aside>
                 </form>
             </div>
 
             {confirmingSave && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={(event) => {
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 p-4" onMouseDown={(event) => {
                     if (event.target === event.currentTarget) setConfirmingSave(false);
                 }}>
-                    <section role="alertdialog" aria-modal="true" aria-labelledby="save-confirmation-title" aria-describedby="save-confirmation-description" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-                        <h2 id="save-confirmation-title" className="text-lg font-semibold text-slate-950">
-                            {editingQuestion ? 'Save question revision?' : 'Save question drafts?'}
+                    <section role="alertdialog" aria-modal="true" aria-labelledby="save-confirmation-title" aria-describedby="save-confirmation-description" className="w-full max-w-md rounded-xl bg-surface p-6 shadow-[var(--surface-shadow)]">
+                        <h2 id="save-confirmation-title" className="text-lg font-semibold text-ink">
+                            {editingQuestion ? 'Submit this revision for review?' : 'Submit questions for review?'}
                         </h2>
-                        <p id="save-confirmation-description" className="mt-2 text-sm leading-6 text-slate-600">
+                        <p id="save-confirmation-description" className="mt-2 text-sm leading-6 text-muted-text">
                             {editingQuestion
-                                ? 'Save your changes as a new revision of this question?'
-                                : 'Save all question cards to your Question Bank as drafts?'}
+                                ? 'Send this revised question to the moderator for review?'
+                                : 'Send all question cards to the moderator for review?'}
                         </p>
                         <div className="mt-6 flex justify-end gap-3">
                             <Button type="button" variant="outline" onClick={() => setConfirmingSave(false)}>Cancel</Button>
                             <Button type="button" disabled={processing} onClick={confirmSave}>
-                                {processing ? 'Saving…' : editingQuestion ? 'Save revision' : 'Save drafts'}
+                                {processing ? 'Submitting…' : editingQuestion ? 'Submit revision' : 'Submit questions'}
                             </Button>
                         </div>
                     </section>

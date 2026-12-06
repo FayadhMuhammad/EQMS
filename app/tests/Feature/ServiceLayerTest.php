@@ -183,7 +183,7 @@ class ServiceLayerTest extends TestCase
         $this->assertEquals(1, $definition->versions()->count());
         $v1 = $definition->versions()->first();
         $this->assertEquals(1, $v1->version_number);
-        $this->assertFalse($v1->is_approved);
+        $this->assertTrue($v1->is_approved);
 
         // Create approved v2
         $v2 = $this->templateService->createTemplateVersion(

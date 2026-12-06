@@ -12,6 +12,7 @@ use App\Models\Question;
 use App\Models\QuestionRevision;
 use App\Models\QuestionType;
 use App\Models\Topic;
+use App\Services\ModerationService;
 use App\Services\PaperHtmlSanitizer;
 use App\Services\PaperQuestionMetrics;
 use App\Services\QuestionService;
@@ -121,11 +122,13 @@ class LecturerExaminationController extends Controller
         int $question,
         QuestionService $questionService,
         PaperHtmlSanitizer $sanitizer,
+        ModerationService $moderation,
     ): RedirectResponse {
         $question = Question::query()
             ->where('author_id', $request->user()->id)
             ->with('currentRevision')
             ->findOrFail($question);
+        abort_if($question->status === 'pending', 403, 'A question cannot be edited while it is under moderation.');
         $types = $this->supportedQuestionTypes();
         $data = $request->all();
         $validator = validator($data, [
@@ -194,7 +197,7 @@ class LecturerExaminationController extends Controller
         $storedImages = [];
 
         try {
-            DB::transaction(function () use ($request, $question, $questionService, $sanitizer, $validated, $questionData, $types, &$storedImages): void {
+            DB::transaction(function () use ($request, $question, $questionService, $sanitizer, $moderation, $validated, $questionData, $types, &$storedImages): void {
                 $revision = $questionService->createRevision(
                     question: $question,
                     revisionData: [
@@ -236,6 +239,7 @@ class LecturerExaminationController extends Controller
                         ]);
                     }
                 }
+                $moderation->submitQuestionForModeration($question, $revision, (int) $request->user()->id);
             });
         } catch (\Throwable $exception) {
             Storage::disk('local')->delete($storedImages);
@@ -243,13 +247,14 @@ class LecturerExaminationController extends Controller
         }
 
         return redirect()->route('lecturer.questions.show', $question->id)
-            ->with('success', 'Question updated.');
+            ->with('success', 'Question submitted to the moderator for review.');
     }
 
     public function storeQuestionDrafts(
         Request $request,
         QuestionService $questionService,
         PaperHtmlSanitizer $sanitizer,
+        ModerationService $moderation,
     ): RedirectResponse {
         $types = $this->supportedQuestionTypes();
         $data = $request->all();
@@ -323,7 +328,7 @@ class LecturerExaminationController extends Controller
         $storedImages = [];
 
         try {
-            DB::transaction(function () use ($request, $validated, $types, $questionService, $sanitizer, &$storedImages): void {
+            DB::transaction(function () use ($request, $validated, $types, $questionService, $sanitizer, $moderation, &$storedImages): void {
                 foreach ($validated['questions'] as $index => $questionData) {
                     $question = $questionService->createQuestion(
                         questionData: [
@@ -371,6 +376,7 @@ class LecturerExaminationController extends Controller
                             ]);
                         }
                     }
+                    $moderation->submitQuestionForModeration($question, $revision, (int) $request->user()->id);
                 }
             });
         } catch (\Throwable $exception) {
@@ -379,7 +385,7 @@ class LecturerExaminationController extends Controller
         }
 
         return redirect()->route('lecturer.questions.index')
-            ->with('success', count($validated['questions']).' question(s) saved as drafts.');
+            ->with('success', count($validated['questions']).' question(s) submitted to the moderator for review.');
     }
 
     public function store(

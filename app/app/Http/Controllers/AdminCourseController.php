@@ -36,6 +36,7 @@ class AdminCourseController extends Controller
         }
 
         $courseList = $query
+            ->when($creditColumn !== null, fn ($query) => $query->addSelect('courses.credit'))
             ->orderBy("courses.{$codeColumn}")
             ->get()
             ->map(function (object $course): array {
@@ -45,6 +46,7 @@ class AdminCourseController extends Controller
                     'id' => $course->id,
                     'code' => $course->code,
                     'title' => $course->title,
+                    'credit' => isset($course->credit) ? (int) $course->credit : null,
                     'description' => $course->description ?? null,
                     'topics' => Schema::hasTable('topics')
                         ? DB::table('topics')

@@ -1,4 +1,5 @@
 \newlength{\eqmscoverwidth}
+\newlength{\eqmsquestionlabelwidth}
 \newcount\eqmsanswerline
 \makeatletter
 \newcommand{\AnswerBlank}[1]{\par\noindent\rule{\z@}{#1cm}\par}
@@ -25,14 +26,16 @@
 \newcommand{\QuestionStart}[4]{%
   \par\vspace{#2mm}%
   \ifnum#3=1\Needspace{\dimexpr#4cm+\baselineskip\relax}\fi%
-  \begingroup\raggedright\noindent#1\quad}
+  \begingroup\raggedright\noindent#1\hspace{0.35em}}
 \newcommand{\QuestionTextEnd}{\par\endgroup}
 \newcommand{\EndOfQuestions}{%
   \par\vspace*{\fill}%
   \begin{center}\textbf{END OF QUESTION}\end{center}%
   \nopagebreak}
-\newcommand{\PartStart}[2]{%
-  \par\vspace{#2mm}\begingroup\raggedright\noindent\quad#1\quad}
+\newcommand{\PartStart}[3]{%
+  \par\vspace{#2mm}%
+  \Needspace{\dimexpr#3cm+\baselineskip\relax}%
+  \begingroup\raggedright\noindent\quad#1\quad}
 \newcommand{\PartTextEnd}{\par\endgroup}
 \newcommand{\QuestionMarks}[1]{\par\nopagebreak\noindent\hfill\textbf{(#1)}\par}
 \newcommand{\AnswerLines}[2]{%
@@ -41,3 +44,16 @@
     \advance\eqmsanswerline by 1%
     \par\vspace{#2mm}\hrule%
   \repeat\endgroup}
+
+\newcommand{\CanvasQuestionStart}[4][0cm]{%
+  \par\Needspace{\dimexpr#1+4\baselineskip\relax}%
+  \settowidth{\eqmsquestionlabelwidth}{#2}%
+  \vspace{#3mm}\noindent\hangindent=\dimexpr\eqmsquestionlabelwidth+#4mm\relax \hangafter=1 \makebox[\eqmsquestionlabelwidth][l]{#2}\hspace{#4mm}}
+\newcommand{\CanvasPartStart}[4][0cm]{%
+  \par\Needspace{\dimexpr#1+3\baselineskip\relax}%
+  \settowidth{\eqmsquestionlabelwidth}{#2}%
+  \vspace{#3mm}\noindent\hspace*{6mm}\hangindent=\dimexpr6mm+\eqmsquestionlabelwidth+#4mm\relax \hangafter=1 \makebox[\eqmsquestionlabelwidth][l]{#2}\hspace{#4mm}}
+\newcommand{\CanvasQuestionMarks}[1]{%
+  \par\nopagebreak\noindent\hfill\textbf{#1}\par}
+\newcommand{\CanvasAnswerSpace}[1]{%
+  \par\noindent\rule{0pt}{#1cm}\par}

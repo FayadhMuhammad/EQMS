@@ -65,9 +65,18 @@ class GoogleAuthenticationTest extends TestCase
             ->andReturn(redirect('https://accounts.google.test/oauth'));
         Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 
-        $this->get('/auth/google/register')
+        $this->get('/auth/google/register?role=moderator')
             ->assertRedirect('https://accounts.google.test/oauth')
-            ->assertSessionHas('google_auth_intent', 'register');
+            ->assertSessionHas('google_auth_intent', 'register')
+            ->assertSessionHas('google_auth_role', 'moderator');
+    }
+
+    public function test_google_registration_requires_a_supported_role(): void
+    {
+        $this->from('/register')
+            ->get('/auth/google/register?role=admin')
+            ->assertRedirect('/register')
+            ->assertSessionHasErrors('role');
     }
 
     public function test_google_callback_creates_and_authenticates_a_lecturer_account(): void
@@ -81,7 +90,7 @@ class GoogleAuthenticationTest extends TestCase
 
         $this->withSession(['google_auth_intent' => 'register'])
             ->get('/auth/google/callback')
-            ->assertRedirect('/lecturer/questions')
+            ->assertRedirect('/lecturer/dashboard')
             ->assertSessionHas('status', 'Your Google account was registered as a Lecturer.');
 
         $user = User::where('email', 'new.lecturer@example.edu')->firstOrFail();
@@ -95,7 +104,51 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertNotSame('new.lecturer@example.edu', $user->password);
     }
 
-    public function test_authenticated_lecturer_visiting_the_landing_page_is_sent_to_the_question_bank(): void
+    public function test_google_registration_creates_and_signs_in_an_active_moderator_account(): void
+    {
+        $this->mockGoogleUser(GoogleUser::fake([
+            'id' => 'google-moderator-150',
+            'name' => 'New Moderator',
+            'email' => 'new.moderator@example.edu',
+            'email_verified' => true,
+        ]));
+
+        $this->withSession([
+            'google_auth_intent' => 'register',
+            'google_auth_role' => 'moderator',
+        ])
+            ->get('/auth/google/callback')
+            ->assertRedirect('/moderator/assignments')
+            ->assertSessionHas('status', 'Your Google account was registered as a Moderator.');
+
+        $user = User::where('email', 'new.moderator@example.edu')->firstOrFail();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('active', $user->status);
+        $this->assertTrue($user->isModerator());
+        $this->assertFalse($user->isLecturer());
+        $this->assertDatabaseCount('role_assignments', 1);
+        $this->assertDatabaseHas('personal_settings', ['user_id' => $user->id]);
+    }
+
+    public function test_google_sign_in_does_not_register_an_unknown_account_as_a_lecturer(): void
+    {
+        $this->mockGoogleUser(GoogleUser::fake([
+            'id' => 'google-unknown-175',
+            'name' => 'Unknown User',
+            'email' => 'unknown.google@example.edu',
+            'email_verified' => true,
+        ]));
+
+        $this->withSession(['google_auth_intent' => 'login'])
+            ->get('/auth/google/callback')
+            ->assertRedirect('/login')
+            ->assertSessionHas('error');
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'unknown.google@example.edu']);
+    }
+
+    public function test_authenticated_lecturer_visiting_the_landing_page_is_sent_to_the_dashboard(): void
     {
         $lecturerRole = Role::create(['name' => 'lecturer', 'display_name' => 'Lecturer']);
         $lecturer = User::create([
@@ -109,7 +162,7 @@ class GoogleAuthenticationTest extends TestCase
         $this->actingAs($lecturer)
             ->withHeaders(['X-Inertia' => 'true'])
             ->get('/')
-            ->assertRedirect(route('lecturer.questions.index'));
+            ->assertRedirect(route('lecturer.dashboard'));
     }
 
     public function test_google_callback_links_an_existing_verified_email_without_granting_a_role(): void
@@ -142,7 +195,7 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertDatabaseCount('role_assignments', 1);
     }
 
-    public function test_google_callback_links_an_existing_lecturer_and_redirects_to_the_question_bank(): void
+    public function test_google_callback_links_an_existing_lecturer_and_redirects_to_the_dashboard(): void
     {
         $lecturerRole = Role::create(['name' => 'lecturer', 'display_name' => 'Lecturer']);
         $existingUser = User::create([
@@ -162,7 +215,7 @@ class GoogleAuthenticationTest extends TestCase
 
         $this->withSession(['google_auth_intent' => 'login'])
             ->get('/auth/google/callback')
-            ->assertRedirect('/lecturer/questions');
+            ->assertRedirect('/lecturer/dashboard');
 
         $existingUser->refresh();
         $this->assertAuthenticatedAs($existingUser);
@@ -189,7 +242,7 @@ class GoogleAuthenticationTest extends TestCase
 
         $this->withSession(['google_auth_intent' => 'login'])
             ->get('/auth/google/callback')
-            ->assertRedirect('/lecturer/questions');
+            ->assertRedirect('/lecturer/dashboard');
 
         $existingUser->refresh();
         $this->assertAuthenticatedAs($existingUser);
@@ -219,7 +272,7 @@ class GoogleAuthenticationTest extends TestCase
 
         $this->withSession(['google_auth_intent' => 'login'])
             ->get('/auth/google/callback')
-            ->assertRedirect('/lecturer/questions');
+            ->assertRedirect('/lecturer/dashboard');
 
         $existingUser->refresh();
         $this->assertAuthenticatedAs($existingUser);

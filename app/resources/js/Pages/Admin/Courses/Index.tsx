@@ -1,8 +1,10 @@
 import { router, useForm, usePage } from '@inertiajs/react';
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { AdminNavigation } from '@/components/admin/Navigation';
+import { useConfirmation } from '@/components/ConfirmationDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +26,7 @@ interface CourseRow {
     id: number;
     code: string;
     title: string;
+    credit: number | null;
     description: string | null;
     topics: TopicRow[];
     clos: CloRow[];
@@ -46,6 +49,7 @@ interface PageProps {
 
 export default function Index() {
     const { courses, courseFields, flash } = usePage<PageProps>().props;
+    const { confirm, dialog } = useConfirmation();
     const { data, setData, post, processing, errors, reset } = useForm({
         code: '',
         title: '',
@@ -58,142 +62,162 @@ export default function Index() {
         post('/admin/courses', { onSuccess: () => reset() });
     };
 
-    const deleteCourse = (course: CourseRow) => {
-        if (window.confirm(`Delete course ${course.code} — ${course.title}? Courses with linked academic data cannot be deleted.`)) {
-            router.delete(`/admin/courses/${course.id}`);
-        }
+    const deleteCourse = async (course: CourseRow) => {
+        const confirmed = await confirm({
+            title: `Delete course ${course.code}?`,
+            message: `Delete course ${course.code} — ${course.title}? Courses with linked academic data cannot be deleted.`,
+            confirmLabel: 'Delete course',
+            destructive: true,
+        });
+        if (confirmed) router.delete(`/admin/courses/${course.id}`);
     };
 
     return (
-        <main className="flex-1 bg-slate-100 text-slate-900">
+        <main className="workspace-page min-h-screen flex-1 bg-background text-ink">
             <AdminNavigation />
-            <div className="mx-auto grid max-w-7xl items-stretch gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
-                <section className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-800">Academic setup</p>
-                    <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Manage courses</h1>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
-                        Create courses for the EQMS Question Bank.
-                    </p>
-
-                    {flash?.error && (
-                        <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">
-                            {flash.error}
+            <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+                <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--surface-shadow)]">
+                    <div className="border-b border-border     px-5 py-5 sm:px-6">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Academic setup</p>
+                                <h1 className="mt-1 text-2xl font-semibold tracking-tight text-navy">Manage courses</h1>
+                                <p className="mt-1 text-sm text-muted-text">Add course details here, then manage topics and CLOs from the course list.</p>
+                            </div>
                         </div>
-                    )}
-                    {flash?.success && (
-                        <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
-                            {flash.success}
-                        </div>
-                    )}
-
-                    <form onSubmit={submit} className="mt-6 flex flex-1 flex-col space-y-5">
-                        <div>
-                            <Label htmlFor="course-code">Course Code</Label>
-                            <Input
-                                id="course-code"
-                                required
-                                maxLength={50}
-                                value={data.code}
-                                onChange={(event) => setData('code', event.target.value)}
-                                aria-invalid={Boolean(errors.code)}
-                                aria-describedby={errors.code ? 'course-code-error' : undefined}
-                                className="mt-2"
-                            />
-                            {errors.code && <p id="course-code-error" className="mt-2 text-sm text-red-700" role="alert">{errors.code}</p>}
-                        </div>
-
-                        <div>
-                            <Label htmlFor="course-title">Course Name</Label>
-                            <Input
-                                id="course-title"
-                                required
-                                maxLength={255}
-                                value={data.title}
-                                onChange={(event) => setData('title', event.target.value)}
-                                aria-invalid={Boolean(errors.title)}
-                                aria-describedby={errors.title ? 'course-title-error' : undefined}
-                                className="mt-2"
-                            />
-                            {errors.title && <p id="course-title-error" className="mt-2 text-sm text-red-700" role="alert">{errors.title}</p>}
-                        </div>
-
-                        {courseFields.requiresCredit && (
-                            <div>
-                                <Label htmlFor="course-credit">Credits</Label>
-                                <Input
-                                    id="course-credit"
-                                    type="number"
-                                    min={1}
-                                    max={99}
-                                    required
-                                    value={data.credit}
-                                    onChange={(event) => setData('credit', event.target.value)}
-                                    aria-invalid={Boolean(errors.credit)}
-                                    aria-describedby={errors.credit ? 'course-credit-error' : undefined}
-                                    className="mt-2"
-                                />
-                                {errors.credit && <p id="course-credit-error" className="mt-2 text-sm text-red-700" role="alert">{errors.credit}</p>}
+                    </div>
+                    <div className="p-5 sm:p-6">
+                        {flash?.error && (
+                            <div className="mb-4 rounded-lg border border-danger bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">
+                                {flash.error}
+                            </div>
+                        )}
+                        {flash?.success && (
+                            <div className="mb-4 rounded-lg border border-border bg-success-bg px-4 py-3 text-sm text-success" role="status">
+                                {flash.success}
                             </div>
                         )}
 
-                        {courseFields.hasDescription && <div>
-                            <Label htmlFor="course-description">Description (optional)</Label>
-                            <textarea
-                                id="course-description"
-                                value={data.description}
-                                onChange={(event) => setData('description', event.target.value)}
-                                aria-invalid={Boolean(errors.description)}
-                                aria-describedby={errors.description ? 'course-description-error' : undefined}
-                                className="mt-2 min-h-28 w-full rounded-lg border border-input bg-white px-3.5 py-3 text-sm text-foreground shadow-sm outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/15"
-                            />
-                            {errors.description && <p id="course-description-error" className="mt-2 text-sm text-red-700" role="alert">{errors.description}</p>}
-                        </div>}
+                        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <div>
+                                <Label htmlFor="course-code">Course Code</Label>
+                                <Input
+                                    id="course-code"
+                                    required
+                                    maxLength={50}
+                                    value={data.code}
+                                    onChange={(event) => setData('code', event.target.value)}
+                                    aria-invalid={Boolean(errors.code)}
+                                    aria-describedby={errors.code ? 'course-code-error' : undefined}
+                                    className="mt-2"
+                                />
+                                {errors.code && <p id="course-code-error" className="mt-2 text-sm text-danger" role="alert">{errors.code}</p>}
+                            </div>
 
-                        <Button type="submit" disabled={processing} className="mt-auto w-full">
-                            {processing ? 'Saving...' : 'Create course'}
-                        </Button>
-                    </form>
+                            <div>
+                                <Label htmlFor="course-title">Course Name</Label>
+                                <Input
+                                    id="course-title"
+                                    required
+                                    maxLength={255}
+                                    value={data.title}
+                                    onChange={(event) => setData('title', event.target.value)}
+                                    aria-invalid={Boolean(errors.title)}
+                                    aria-describedby={errors.title ? 'course-title-error' : undefined}
+                                    className="mt-2"
+                                />
+                                {errors.title && <p id="course-title-error" className="mt-2 text-sm text-danger" role="alert">{errors.title}</p>}
+                            </div>
 
+                            {courseFields.requiresCredit && (
+                                <div>
+                                    <Label htmlFor="course-credit">Credits</Label>
+                                    <Input
+                                        id="course-credit"
+                                        type="number"
+                                        min={1}
+                                        max={99}
+                                        required
+                                        value={data.credit}
+                                        onChange={(event) => setData('credit', event.target.value)}
+                                        aria-invalid={Boolean(errors.credit)}
+                                        aria-describedby={errors.credit ? 'course-credit-error' : undefined}
+                                        className="mt-2"
+                                    />
+                                    {errors.credit && <p id="course-credit-error" className="mt-2 text-sm text-danger" role="alert">{errors.credit}</p>}
+                                </div>
+                            )}
+
+                            {courseFields.hasDescription && (
+                                <div className="sm:col-span-2">
+                                    <Label htmlFor="course-description">Description (optional)</Label>
+                                    <textarea
+                                        id="course-description"
+                                        value={data.description}
+                                        onChange={(event) => setData('description', event.target.value)}
+                                        aria-invalid={Boolean(errors.description)}
+                                        aria-describedby={errors.description ? 'course-description-error' : undefined}
+                                        className="mt-2 min-h-11 w-full rounded-lg border border-input bg-surface px-3.5 py-3 text-sm text-foreground shadow-[var(--surface-shadow)] outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/15"
+                                    />
+                                    {errors.description && <p id="course-description-error" className="mt-2 text-sm text-danger" role="alert">{errors.description}</p>}
+                                </div>
+                            )}
+
+                            <div className="flex items-end sm:col-span-2 xl:col-span-1">
+                                <Button type="submit" disabled={processing} className="w-full">
+                                    {processing ? 'Saving...' : 'Create course'}
+                                </Button>
+                            </div>
+                        </form>
+                    </div>
                 </section>
 
-                <section className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="border-b border-slate-200 bg-slate-50/80 px-5 py-5 sm:px-6">
+                <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--surface-shadow)]">
+                    <div className="border-b border-border bg-background/80 px-5 py-5 sm:px-6">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h2 className="text-lg font-semibold text-slate-950">Course list</h2>
-                                <p className="mt-1 text-sm text-slate-600">Courses available to the Question Bank.</p>
+                                <h2 className="text-lg font-semibold text-ink">Course list</h2>
+                                <p className="mt-1 text-sm text-muted-text">Courses available to the Question Bank.</p>
                             </div>
-                            <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-950">{courses.total}</span>
+                            <span className="rounded-full bg-primary-tint px-3 py-1 text-sm font-semibold text-navy">{courses.total}</span>
                         </div>
                     </div>
-                    <div className="p-4 sm:p-5">
+                    <div>
                         {courses.data.length === 0 ? (
-                            <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center text-sm text-slate-600">
+                            <p className="rounded-xl border border-dashed border-border bg-background px-6 py-12 text-center text-sm text-muted-text">
                                 No courses have been created yet.
                             </p>
                         ) : (
-                            <ul className="space-y-3">
+                            <ul className="divide-y divide-border">
                                 {courses.data.map((course) => (
-                                    <li key={course.id} className="flex items-start justify-between gap-4 rounded-lg border border-blue-100 bg-white px-4 py-4 shadow-sm sm:px-5">
+                                    <li key={course.id} className="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
                                         <div className="w-full min-w-0">
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div className="min-w-0">
-                                                    <p className="font-semibold text-blue-950">{course.code} — {course.title}</p>
-                                                    {course.description && (
-                                                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{course.description}</p>
-                                                    )}
-                                                </div>
+                                            <div className="flex min-w-0 flex-wrap items-center gap-3 sm:flex-nowrap">
+                                                <p className="min-w-0 flex-1 truncate font-semibold text-navy">{course.code} — {course.title}</p>
+                                                {course.credit !== null && (
+                                                    <span className="shrink-0 rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-medium text-primary">
+                                                        {course.credit} {course.credit === 1 ? 'credit' : 'credits'}
+                                                    </span>
+                                                )}
+                                                <CourseActions course={course} />
                                                 <Button
                                                     type="button"
-                                                    variant="outline"
-                                                    className="shrink-0 border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="shrink-0 text-danger hover:bg-danger-bg hover:text-danger"
                                                     onClick={() => deleteCourse(course)}
                                                     aria-label={`Delete ${course.code}`}
+                                                    title={`Delete ${course.code}`}
                                                 >
-                                                    Delete
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                                                        <path d="M3 6h18" />
+                                                        <path d="M8 6V4h8v2" />
+                                                        <path d="m19 6-1 14H6L5 6" />
+                                                        <path d="M10 11v5M14 11v5" />
+                                                    </svg>
                                                 </Button>
                                             </div>
-                                            <CourseActions course={course} />
+                                            {course.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-text">{course.description}</p>}
                                         </div>
                                     </li>
                                 ))}
@@ -202,11 +226,13 @@ export default function Index() {
                     </div>
                 </section>
             </div>
+            {dialog}
         </main>
     );
 }
 
 function CourseActions({ course }: { course: CourseRow }) {
+    const { confirm, dialog } = useConfirmation();
     const [activeModal, setActiveModal] = useState<'topics' | 'clos' | null>(null);
     const topicForm = useForm({
         code: '',
@@ -245,18 +271,18 @@ function CourseActions({ course }: { course: CourseRow }) {
 
     return (
         <>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-4">
-                <Button type="button" variant="outline" onClick={() => setActiveModal('topics')}>
-                    Manage Topics <span className="ml-1 text-slate-500">({course.topics.length})</span>
+            <div className="flex shrink-0 items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setActiveModal('topics')}>
+                    Manage Topics
                 </Button>
-                <Button type="button" variant="outline" onClick={() => setActiveModal('clos')}>
-                    Manage CLOs <span className="ml-1 text-slate-500">({course.clos.length})</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => setActiveModal('clos')}>
+                    Manage CLOs
                 </Button>
             </div>
 
-            {activeModal && (
+            {activeModal && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget) setActiveModal(null);
                     }}
@@ -265,14 +291,14 @@ function CourseActions({ course }: { course: CourseRow }) {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby={`course-${activeModal}-title-${course.id}`}
-                        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl sm:p-7"
+                        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-7"
                     >
-                        <div className="mb-5 flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                        <div className="mb-5 flex items-start justify-between gap-4 border-b border-border pb-4">
                             <div>
-                                <h3 id={`course-${activeModal}-title-${course.id}`} className="text-xl font-semibold text-slate-950">
+                                <h3 id={`course-${activeModal}-title-${course.id}`} className="text-xl font-semibold text-ink">
                                     Manage {activeModal === 'topics' ? 'Topics' : 'CLOs'}
                                 </h3>
-                                <p className="mt-1 text-sm text-slate-600">{course.code} — {course.title}</p>
+                                <p className="mt-1 text-sm text-muted-text">{course.code} — {course.title}</p>
                             </div>
                             <Button type="button" variant="outline" onClick={() => setActiveModal(null)} aria-label="Close modal">
                                 Close
@@ -281,28 +307,32 @@ function CourseActions({ course }: { course: CourseRow }) {
 
                         {activeModal === 'topics' ? (
                             <section aria-labelledby={`topics-heading-${course.id}`} className="space-y-3">
-                                <h4 id={`topics-heading-${course.id}`} className="text-sm font-semibold text-slate-900">
-                                    Topics ({course.topics.length})
+                                <h4 id={`topics-heading-${course.id}`} className="text-sm font-semibold text-ink">
+                                    Topics
                                 </h4>
                 {course.topics.length === 0 ? (
-                    <p className="text-sm text-slate-500">No topics added yet.</p>
+                    <p className="text-sm text-muted-text">No topics added yet.</p>
                 ) : (
                     <ul className="space-y-2">
                         {course.topics.map((topic) => (
-                            <li key={topic.id} className="flex items-start justify-between gap-3 rounded-md bg-slate-50 px-3 py-2">
-                                <p className="min-w-0 text-sm text-slate-700">
+                            <li key={topic.id} className="flex items-start justify-between gap-3 rounded-md bg-background px-3 py-2">
+                                <p className="min-w-0 text-sm text-ink">
                                     <span className="font-medium">{topic.name}</span>
-                                    {topic.code && <span className="ml-2 text-slate-500">({topic.code})</span>}
-                                    <span className="ml-2 text-xs text-slate-500">Order {topic.sequence_order}</span>
+                                    {topic.code && <span className="ml-2 text-muted-text">({topic.code})</span>}
+                                    <span className="ml-2 text-xs text-muted-text">Order {topic.sequence_order}</span>
                                 </p>
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    className="h-8 shrink-0 border-red-200 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800"
-                                    onClick={() => {
-                                        if (window.confirm(`Delete topic "${topic.name}"? Topics linked to questions or collaboration assignments cannot be deleted.`)) {
-                                            router.delete(`/admin/courses/${course.id}/topics/${topic.id}`);
-                                        }
+                                    className="h-8 shrink-0 border-danger px-2 text-xs text-danger hover:bg-danger-bg hover:text-danger"
+                                    onClick={async () => {
+                                        const confirmed = await confirm({
+                                            title: `Delete topic "${topic.name}"?`,
+                                            message: `Delete topic "${topic.name}"? Topics linked to questions or collaboration assignments cannot be deleted.`,
+                                            confirmLabel: 'Delete topic',
+                                            destructive: true,
+                                        });
+                                        if (confirmed) router.delete(`/admin/courses/${course.id}/topics/${topic.id}`);
                                     }}
                                     aria-label={`Delete topic ${topic.name}`}
                                 >
@@ -312,7 +342,7 @@ function CourseActions({ course }: { course: CourseRow }) {
                         ))}
                     </ul>
                 )}
-                <form onSubmit={addTopic} className="space-y-2 rounded-md border border-slate-200 p-3">
+                <form onSubmit={addTopic} className="space-y-2 rounded-md border border-border p-3">
                     <Input
                         aria-label={`Topic name for ${course.code}`}
                         required
@@ -322,7 +352,7 @@ function CourseActions({ course }: { course: CourseRow }) {
                         onChange={(event) => topicForm.setData('name', event.target.value)}
                         aria-invalid={Boolean(topicForm.errors.name)}
                     />
-                    {topicForm.errors.name && <p className="text-xs text-red-700" role="alert">{topicForm.errors.name}</p>}
+                    {topicForm.errors.name && <p className="text-xs text-danger" role="alert">{topicForm.errors.name}</p>}
                     <div className="grid grid-cols-2 gap-2">
                         <Input
                             aria-label={`Topic code for ${course.code}`}
@@ -343,7 +373,7 @@ function CourseActions({ course }: { course: CourseRow }) {
                         />
                     </div>
                     {(topicForm.errors.code || topicForm.errors.sequence_order) && (
-                        <p className="text-xs text-red-700" role="alert">
+                        <p className="text-xs text-danger" role="alert">
                             {topicForm.errors.code || topicForm.errors.sequence_order}
                         </p>
                     )}
@@ -354,28 +384,32 @@ function CourseActions({ course }: { course: CourseRow }) {
                             </section>
                         ) : (
                             <section aria-labelledby={`clos-heading-${course.id}`} className="space-y-3">
-                                <h4 id={`clos-heading-${course.id}`} className="text-sm font-semibold text-slate-900">
-                                    CLOs ({course.clos.length})
+                                <h4 id={`clos-heading-${course.id}`} className="text-sm font-semibold text-ink">
+                                    CLOs
                                 </h4>
 
                 {course.clos.length === 0 ? (
-                    <p className="text-sm text-slate-500">No CLOs added yet.</p>
+                    <p className="text-sm text-muted-text">No CLOs added yet.</p>
                 ) : (
                     <ul className="space-y-2">
                         {course.clos.map((clo) => (
-                            <li key={clo.id} className="flex items-start justify-between gap-3 rounded-md bg-slate-50 px-3 py-2">
-                                <p className="min-w-0 text-sm text-slate-700">
+                            <li key={clo.id} className="flex items-start justify-between gap-3 rounded-md bg-background px-3 py-2">
+                                <p className="min-w-0 text-sm text-ink">
                                     <span className="font-medium">{clo.code}</span>
                                     <span className="ml-2">{clo.description}</span>
                                 </p>
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    className="h-8 shrink-0 border-red-200 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800"
-                                    onClick={() => {
-                                        if (window.confirm(`Delete CLO "${clo.code}"? CLOs linked to question revisions cannot be deleted.`)) {
-                                            router.delete(`/admin/courses/${course.id}/clos/${clo.id}`);
-                                        }
+                                    className="h-8 shrink-0 border-danger px-2 text-xs text-danger hover:bg-danger-bg hover:text-danger"
+                                    onClick={async () => {
+                                        const confirmed = await confirm({
+                                            title: `Delete CLO "${clo.code}"?`,
+                                            message: `Delete CLO "${clo.code}"? CLOs linked to question revisions cannot be deleted.`,
+                                            confirmLabel: 'Delete CLO',
+                                            destructive: true,
+                                        });
+                                        if (confirmed) router.delete(`/admin/courses/${course.id}/clos/${clo.id}`);
                                     }}
                                     aria-label={`Delete CLO ${clo.code}`}
                                 >
@@ -385,7 +419,7 @@ function CourseActions({ course }: { course: CourseRow }) {
                         ))}
                     </ul>
                 )}
-                <form onSubmit={addClo} className="space-y-2 rounded-md border border-slate-200 p-3">
+                <form onSubmit={addClo} className="space-y-2 rounded-md border border-border p-3">
                     <Input
                         aria-label={`CLO code for ${course.code}`}
                         required
@@ -395,7 +429,7 @@ function CourseActions({ course }: { course: CourseRow }) {
                         onChange={(event) => cloForm.setData('code', event.target.value)}
                         aria-invalid={Boolean(cloForm.errors.code)}
                     />
-                    {cloForm.errors.code && <p className="text-xs text-red-700" role="alert">{cloForm.errors.code}</p>}
+                    {cloForm.errors.code && <p className="text-xs text-danger" role="alert">{cloForm.errors.code}</p>}
                     <textarea
                         aria-label={`CLO description for ${course.code}`}
                         required
@@ -403,9 +437,9 @@ function CourseActions({ course }: { course: CourseRow }) {
                         value={cloForm.data.description}
                         onChange={(event) => cloForm.setData('description', event.target.value)}
                         aria-invalid={Boolean(cloForm.errors.description)}
-                        className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive"
+                        className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-[var(--surface-shadow)] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive"
                     />
-                    {cloForm.errors.description && <p className="text-xs text-red-700" role="alert">{cloForm.errors.description}</p>}
+                    {cloForm.errors.description && <p className="text-xs text-danger" role="alert">{cloForm.errors.description}</p>}
                     <Button type="submit" size="sm" disabled={cloForm.processing}>
                         {cloForm.processing ? 'Adding...' : 'Add CLO'}
                     </Button>
@@ -413,8 +447,10 @@ function CourseActions({ course }: { course: CourseRow }) {
                             </section>
                         )}
                     </section>
-                </div>
+                </div>,
+                document.body,
             )}
+            {dialog}
         </>
     );
 }

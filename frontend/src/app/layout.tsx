@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { SiteFooter } from '@next/components/site-footer';
 import { SessionNavigationGuard } from '@next/components/session-navigation-guard';
 import { RequestNotice } from '@next/components/request-notice';
+import 'pdfjs-dist/web/pdf_viewer.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -11,9 +12,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
-        <html lang="en">
-            <body>
-                <div className="flex min-h-dvh flex-col">
+        <html lang="en" suppressHydrationWarning>
+            <head>
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: `try{var theme=localStorage.getItem('eqms-theme');document.documentElement.dataset.theme=theme==='dark'?'dark':'light'}catch{document.documentElement.dataset.theme='light'}`,
+                    }}
+                />
+            </head>
+            <body suppressHydrationWarning>
+                <div className="eqms-app-shell flex min-h-dvh flex-col">
                     {children}
                     <SiteFooter />
                 </div>

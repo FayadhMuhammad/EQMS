@@ -83,7 +83,7 @@ class PaperPdfGenerator
         $paper = [
             'title' => (string) $exam->title,
             'examType' => (string) ($meta['exam_type'] ?? $exam->title),
-            'semesterName' => (string) ($meta['semester_name'] ?? ''),
+            'semesterName' => $this->semesterDisplayName((string) ($meta['semester_name'] ?? '')),
             'session' => (string) ($meta['session'] ?? $exam->examination_session_label ?? ''),
             'examDate' => $this->formatExamDate($exam->getRawOriginal('examination_date')),
             'examTime' => $this->formatExamTime(
@@ -94,13 +94,40 @@ class PaperPdfGenerator
             'answerInSpace' => (bool) ($meta['answer_in_space'] ?? true),
             'questionCount' => $questionCount,
         ];
-        $input = $this->templates->mapToPaperTexInput(
-            $settings,
-            $course,
-            $paper,
-            $sections,
-            $logoFilename,
-        );
+        $canvasTemplate = ($settings['schema'] ?? null) === 3;
+        if ($canvasTemplate) {
+            $input = [
+                'mode' => 'paper',
+                'settings' => $settings,
+                'paper' => [
+                    'course_code' => $course['code'],
+                    'course_name' => $course['name'],
+                    'exam_type' => $paper['examType'],
+                    'semester_name' => $paper['semesterName'],
+                    'session' => $paper['session'],
+                    'exam_date' => $paper['examDate'],
+                    'exam_time' => $paper['examTime'],
+                    'venue' => $paper['venue'],
+                    'answer_in_space' => $paper['answerInSpace'],
+                    'title' => $paper['title'],
+                ],
+                'sections' => $sections,
+                'images' => $this->canvasImages($settings),
+            ];
+            $assets = $this->texBuilder->assets($input);
+        } else {
+            $input = $this->templates->mapToPaperTexInput(
+                $settings,
+                $course,
+                $paper,
+                $sections,
+                $logoFilename,
+            );
+            $assets = ['components.tex' => resource_path('latex/components.tex')];
+            if ($logoPath !== null) {
+                $assets[$logoFilename] = $logoPath;
+            }
+        }
 
         try {
             $pdf = $this->compiler->compile(
@@ -149,7 +176,16 @@ class PaperPdfGenerator
                 throw new PaperPdfGenerationException('The selected examination template no longer exists.');
             }
 
-            $version = $definition->versions()->orderByDesc('version_number')->first();
+            $version = $this->templates->getActiveVersion($definition);
+            $version ??= $this->latestRenderedVersion($revision, (int) $definition->id);
+            $pinnedVersionId = isset($meta['template_version_id']) ? (int) $meta['template_version_id'] : 0;
+            $version ??= $pinnedVersionId > 0
+                ? TemplateVersion::query()
+                    ->whereKey($pinnedVersionId)
+                    ->where('template_definition_id', $definition->id)
+                    ->first()
+                : null;
+            $version ??= $this->templates->getMostUsedVersion($definition);
             if (! $version) {
                 throw new PaperPdfGenerationException('The selected examination template has no saved version.');
             }
@@ -164,13 +200,50 @@ class PaperPdfGenerator
             }
         }
 
-        $definition = TemplateDefinition::query()->where('code', 'UUM-EXAM')->first();
-        $version = $definition?->versions()->orderByDesc('version_number')->first();
+        $version = $this->templates->getCurrentVersion();
         if (! $version) {
-            throw new PaperPdfGenerationException('The UUM examination template has not been configured by an administrator.');
+            throw new PaperPdfGenerationException('No current examination template has been configured by an administrator.');
         }
 
         return $version;
+    }
+
+    private function latestRenderedVersion(ExaminationRevision $revision, int $definitionId): ?TemplateVersion
+    {
+        $versionId = $revision->renderRequests()
+            ->where('status', 'completed')
+            ->where('request_type', 'final_pdf')
+            ->whereHas('artifacts')
+            ->latest('id')
+            ->value('template_version_id');
+
+        return $versionId
+            ? TemplateVersion::query()
+                ->whereKey($versionId)
+                ->where('template_definition_id', $definitionId)
+                ->first()
+            : null;
+    }
+
+    private function semesterDisplayName(string $semesterName): string
+    {
+        $normalized = strtoupper(trim($semesterName));
+        if (
+            preg_match('/\AA\d{2}1\z/', $normalized) === 1
+            || preg_match('/\ASEMESTER\s*1\b/', $normalized) === 1
+            || str_contains($normalized, 'FIRST SEMESTER')
+        ) {
+            return 'FIRST SEMESTER';
+        }
+        if (
+            preg_match('/\AA\d{2}2\z/', $normalized) === 1
+            || preg_match('/\ASEMESTER\s*2\b/', $normalized) === 1
+            || str_contains($normalized, 'SECOND SEMESTER')
+        ) {
+            return 'SECOND SEMESTER';
+        }
+
+        return trim($semesterName);
     }
 
     private function logoPath(array $settings): ?string
@@ -192,6 +265,66 @@ class PaperPdfGenerator
         return Storage::disk('local')->path($path);
     }
 
+    /**
+     * @return array<string,array{path:string,ext:string}>
+     */
+    private function canvasImages(array $settings): array
+    {
+        $images = [];
+        foreach (['cover', 'inner'] as $canvas) {
+            foreach ($settings[$canvas]['elements'] ?? [] as $element) {
+                if (($element['type'] ?? null) !== 'image' || ! is_string($element['assetId'] ?? null)) {
+                    continue;
+                }
+
+                $assetId = $element['assetId'];
+                if (isset($images[$assetId])) {
+                    continue;
+                }
+
+                $path = $this->canvasAssetPath($assetId, $settings);
+                if ($path === null) {
+                    throw new PaperPdfGenerationException("Template image asset {$assetId} is missing.");
+                }
+                $images[$assetId] = [
+                    'path' => $path,
+                    'ext' => strtolower(pathinfo($path, PATHINFO_EXTENSION)),
+                ];
+            }
+        }
+
+        return $images;
+    }
+
+    private function canvasAssetPath(string $assetId, array $settings): ?string
+    {
+        if ($assetId === 'uum-logo') {
+            $path = storage_path('app/templates/uum_logo.png');
+
+            return File::isFile($path) ? $path : null;
+        }
+        if (! preg_match('/\A[a-f0-9-]{36}\z/i', $assetId)) {
+            return null;
+        }
+
+        $logoPath = $settings['logo_path'] ?? null;
+        if (is_string($logoPath)
+            && preg_match('/\Atemplate-logos\/[a-f0-9-]{36}\.(png|jpg|jpeg)\z/i', $logoPath)
+            && pathinfo($logoPath, PATHINFO_FILENAME) === $assetId
+            && Storage::disk('local')->exists($logoPath)) {
+            return Storage::disk('local')->path($logoPath);
+        }
+
+        foreach (['png', 'jpg', 'jpeg'] as $extension) {
+            $path = "template-logos/{$assetId}.{$extension}";
+            if (Storage::disk('local')->exists($path)) {
+                return Storage::disk('local')->path($path);
+            }
+        }
+
+        return null;
+    }
+
     private function sectionsFor(ExaminationRevision $revision): array
     {
         if (empty($revision->paper_meta) && trim((string) $revision->paper_html) !== '') {
@@ -200,9 +333,11 @@ class PaperPdfGenerator
             return [[
                 'title' => 'Examination Questions',
                 'instructions' => (string) ($revision->instructions_text ?? ''),
+                'instruction' => (string) ($revision->instructions_text ?? ''),
                 'questions' => [[
                     'number' => 1,
                     'stemLatex' => $this->htmlToLatex->convert($legacyHtml),
+                    'stem_html' => $legacyHtml,
                     'marks' => (float) $revision->total_marks,
                     'parts' => [],
                 ]],
@@ -225,23 +360,28 @@ class PaperPdfGenerator
                 $questionNumber++;
                 $metrics = $this->metrics->calculate($questionRevision);
                 $parts = $questionPartTableExists ? $metrics['parts'] : [];
-                $choices = $questionRevision->relationLoaded('options')
+                $questionOptions = $questionRevision->relationLoaded('options')
                     ? $questionRevision->options
+                    : collect();
+                $choices = $questionOptions
                         ->map(fn ($option): string => $this->htmlToLatex->convert($option->option_text))
-                        ->all()
-                    : [];
+                        ->all();
                 $questions[] = [
                     'number' => $questionNumber,
                     'stemLatex' => $this->htmlToLatex->convert($questionRevision->prompt_text),
+                    'stem_html' => $questionRevision->prompt_text,
                     'marks' => $metrics['marks'],
                     'answerSpaceCm' => $choices === [] ? $metrics['answerSpaceCm'] : 0,
                     'choices' => $choices,
+                    'choices_html' => $questionOptions->pluck('option_text')->all(),
                     'parts' => array_map(
                         fn (array $part, int $index): array => [
                             'label' => $this->partLabel($index),
                             'stemLatex' => $this->htmlToLatex->convert($part['promptText']),
+                            'html' => $part['promptText'],
                             'marks' => $part['marks'],
                             'answerSpaceCm' => $part['answerSpaceCm'],
+                            'space_cm' => $part['answerSpaceCm'],
                         ],
                         $parts,
                         array_keys($parts),
@@ -252,6 +392,7 @@ class PaperPdfGenerator
             $result[] = [
                 'title' => (string) ($section->title ?? ''),
                 'instructions' => (string) ($section->instructions ?? ''),
+                'instruction' => (string) ($section->instructions ?? ''),
                 'questions' => $questions,
             ];
         }

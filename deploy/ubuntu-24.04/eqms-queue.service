@@ -1,0 +1,16 @@
+[Unit]
+Description=EQMS Laravel queue worker
+After=network.target mariadb.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/eqms/app
+ExecStart=/usr/bin/php artisan queue:work --sleep=3 --tries=3 --timeout=240
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

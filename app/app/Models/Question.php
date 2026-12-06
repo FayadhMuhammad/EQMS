@@ -57,8 +57,7 @@ class Question extends Model
         return $query
             ->where('status', '!=', 'deleted')
             ->where(fn (Builder $query) => $query
-                ->whereHas('course')
-                ->orWhere('author_id', $userId)
+                ->where('author_id', $userId)
                 ->orWhereHas('participants', fn (Builder $participants) => $participants->where('users.id', $userId)));
     }
 }

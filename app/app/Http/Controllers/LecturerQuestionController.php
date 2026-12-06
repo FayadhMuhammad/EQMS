@@ -6,8 +6,10 @@ use App\Models\Clo;
 use App\Models\Course;
 use App\Models\Question;
 use App\Models\QuestionType;
+use App\Models\ReviewCase;
 use App\Models\Topic;
 use App\Models\User;
+use App\Services\ModerationService;
 use App\Services\QuestionService;
 use App\Services\PaperQuestionMetrics;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,13 +31,11 @@ class LecturerQuestionController extends Controller
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', 'string', 'max:50'],
             'course_id' => ['nullable', 'integer', 'exists:courses,id'],
             'question_type_id' => ['nullable', 'integer', 'exists:question_types,id'],
             'difficulty' => ['nullable', 'string', Rule::in(['Easy', 'Medium', 'Hard'])],
             'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
             'clo_id' => ['nullable', 'integer', 'exists:clos,id'],
-            'only_mine' => ['nullable', 'boolean'],
         ]);
         [$courseCodeColumn, $courseTitleColumn] = $this->courseColumns();
 
@@ -52,11 +52,13 @@ class LecturerQuestionController extends Controller
         $topicOptions = $courseOptions->flatMap(fn (Course $course) => $course->topics->map(fn (Topic $topic) => [
             'id' => $topic->id,
             'name' => $topic->name,
+            'courseId' => $course->id,
             'courseCode' => $course->{$courseCodeColumn},
         ]))->values();
         $cloOptions = $courseOptions->flatMap(fn (Course $course) => $course->clos->map(fn (Clo $clo) => [
             'id' => $clo->id,
             'code' => $clo->code,
+            'courseId' => $course->id,
             'courseCode' => $course->{$courseCodeColumn},
         ]))->values();
 
@@ -69,7 +71,6 @@ class LecturerQuestionController extends Controller
                 'currentRevision.topics:id,name',
                 'currentRevision.clos:id,code',
             ])
-            ->when($request->boolean('only_mine'), fn (Builder $query) => $query->where('author_id', $user->id))
             ->when($filters['search'] ?? null, function (Builder $query, string $search) use ($courseCodeColumn, $courseTitleColumn): void {
                 $query->where(function (Builder $query) use ($search, $courseCodeColumn, $courseTitleColumn): void {
                     $query->whereHas('currentRevision', fn (Builder $revision) => $revision->where('prompt_text', 'like', "%{$search}%"))
@@ -84,7 +85,6 @@ class LecturerQuestionController extends Controller
             ->when($filters['difficulty'] ?? null, fn (Builder $query, string $difficulty) => $query->whereHas('currentRevision', fn (Builder $revision) => $revision->where('difficulty_level', $difficulty)))
             ->when($filters['topic_id'] ?? null, fn (Builder $query, int $topicId) => $query->whereHas('currentRevision.topics', fn (Builder $topics) => $topics->where('topics.id', $topicId)))
             ->when($filters['clo_id'] ?? null, fn (Builder $query, int $cloId) => $query->whereHas('currentRevision.clos', fn (Builder $clos) => $clos->where('clos.id', $cloId)))
-            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->latest('updated_at')
             ->paginate(10)
             ->withQueryString();
@@ -98,9 +98,25 @@ class LecturerQuestionController extends Controller
             ->selectRaw('COUNT(DISTINCT examination_revisions.examination_id) as paper_count')
             ->groupBy('revisions.question_id')
             ->pluck('paper_count', 'question_id');
-        $questions->through(function (Question $question) use ($user, $courseCodeColumn, $courseTitleColumn, $paperCounts): array {
+        $latestFeedback = DB::table('review_cases as cases')
+            ->join('question_revisions as revisions', 'revisions.id', '=', 'cases.target_question_revision_id')
+            ->join('review_decisions as decisions', 'decisions.review_case_id', '=', 'cases.id')
+            ->where('cases.case_type', 'question_revision')
+            ->where('decisions.is_private_note', false)
+            ->whereIn('revisions.question_id', $pageQuestionIds)
+            ->orderByDesc('decisions.created_at')
+            ->orderByDesc('decisions.id')
+            ->get([
+                'revisions.question_id',
+                'decisions.decision',
+                'decisions.feedback_comments',
+            ])
+            ->unique('question_id')
+            ->keyBy('question_id');
+        $questions->through(function (Question $question) use ($user, $courseCodeColumn, $courseTitleColumn, $paperCounts, $latestFeedback): array {
             $isOwner = $question->author_id === $user->id;
             $paperCount = (int) ($paperCounts[$question->id] ?? 0);
+            $feedback = $isOwner ? $latestFeedback->get($question->id) : null;
 
             return [
                 'id' => $question->id,
@@ -115,9 +131,15 @@ class LecturerQuestionController extends Controller
                 'owner' => $question->author?->name,
                 'isOwner' => $isOwner,
                 'paperCount' => $paperCount,
-                'canEdit' => $isOwner,
-                'canDelete' => $isOwner && $paperCount === 0,
+                'canEdit' => $isOwner && $question->status !== 'pending',
+                'canDelete' => $isOwner && $question->status !== 'pending' && $paperCount === 0,
+                'canSubmit' => $isOwner && in_array($question->status, ['draft', 'revision_requested', 'rejected'], true),
+                'moderationFeedback' => $feedback ? [
+                    'decision' => $feedback->decision,
+                    'comments' => $feedback->feedback_comments,
+                ] : null,
                 'course' => $question->course ? [
+                    'id' => $question->course->id,
                     'code' => $question->course->{$courseCodeColumn},
                     'title' => $question->course->{$courseTitleColumn},
                 ] : null,
@@ -134,15 +156,12 @@ class LecturerQuestionController extends Controller
             'questions' => $questions,
             'filters' => [
                 'search' => $filters['search'] ?? '',
-                'status' => $filters['status'] ?? '',
                 'course_id' => $filters['course_id'] ?? '',
                 'question_type_id' => $filters['question_type_id'] ?? '',
                 'difficulty' => $filters['difficulty'] ?? '',
                 'topic_id' => $filters['topic_id'] ?? '',
                 'clo_id' => $filters['clo_id'] ?? '',
-                'only_mine' => $request->boolean('only_mine'),
             ],
-            'statuses' => $accessibleQuestions()->select('status')->distinct()->orderBy('status')->pluck('status'),
             'courses' => $courseOptions->map(fn (Course $course) => [
                 'id' => $course->id,
                 'code' => $course->{$courseCodeColumn},
@@ -274,6 +293,9 @@ class LecturerQuestionController extends Controller
     public function update(Request $request, int $question, QuestionService $questionService): RedirectResponse
     {
         $question = $this->ownedQuestion($request->user(), $question);
+        if ($question->status === 'pending') {
+            abort(403, 'A question cannot be edited while it is under moderation.');
+        }
         $validated = $this->validateQuestion($request);
 
         $questionService->createRevision(
@@ -295,15 +317,32 @@ class LecturerQuestionController extends Controller
             courseId: $validated['course_id'],
             parts: $validated['parts'] ?? [],
         );
+        $question->update(['status' => 'draft']);
 
         return redirect()->route('lecturer.questions.show', $question->id)
             ->with('success', 'Question updated.');
+    }
+
+    public function submitForModeration(Request $request, int $question, ModerationService $moderation): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $question, $moderation): void {
+            $question = $request->user()->authoredQuestions()->lockForUpdate()->findOrFail($question);
+            abort_unless(in_array($question->status, ['draft', 'revision_requested', 'rejected'], true), 422);
+
+            $revision = $question->currentRevision;
+            abort_unless($revision, 422, 'The question must have a saved revision before submission.');
+            $moderation->submitQuestionForModeration($question, $revision, (int) $request->user()->id);
+        });
+
+        return redirect()->route('lecturer.questions.index')
+            ->with('success', 'Question submitted to the moderator for review.');
     }
 
     public function destroy(Request $request, int $question): RedirectResponse
     {
         $result = DB::transaction(function () use ($request, $question): array {
             $question = $request->user()->authoredQuestions()->lockForUpdate()->findOrFail($question);
+            abort_unless($question->status !== 'pending', 409, 'A question cannot be removed while it is under moderation.');
             if ($question->revisions()
                 ->where(fn (Builder $revisions) => $revisions
                     ->whereHas('questionSelections')

@@ -15,13 +15,25 @@ class PasswordRecoveryTest extends TestCase
 
     public function test_forgot_password_and_login_pages_render(): void
     {
-        $this->get('/forgot-password')
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => '',
+            'Accept' => 'application/json',
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])
+            ->get('/forgot-password')
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('Auth/ForgotPassword'));
+            ->assertJsonPath('component', 'Auth/ForgotPassword');
 
-        $this->get('/login')
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => '',
+            'Accept' => 'application/json',
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])
+            ->get('/login')
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('Auth/Login'));
+            ->assertJsonPath('component', 'Auth/Login');
     }
 
     public function test_reset_link_is_sent_for_an_existing_account_without_disclosing_account_existence(): void
@@ -143,12 +155,17 @@ class PasswordRecoveryTest extends TestCase
         });
         $this->assertIsString($token);
 
-        $this->get('/reset-password/' . $token . '?email=' . urlencode($user->email))
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => '',
+            'Accept' => 'application/json',
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])
+            ->get('/reset-password/' . $token . '?email=' . urlencode($user->email))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('Auth/ResetPassword')
-                ->where('email', $user->email)
-                ->where('token', $token));
+            ->assertJsonPath('component', 'Auth/ResetPassword')
+            ->assertJsonPath('props.email', $user->email)
+            ->assertJsonPath('props.token', $token);
 
         $this->post('/reset-password', [
             'token' => $token,

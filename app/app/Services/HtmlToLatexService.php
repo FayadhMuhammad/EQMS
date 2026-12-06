@@ -116,7 +116,10 @@ class HtmlToLatexService
             }
 
             if (in_array($tag, ['span', 'div', 'a'], true)) {
-                $inline .= $this->renderFlow($node, $listDepth);
+                $content = $this->renderFlow($node, $listDepth);
+                $inline .= $tag === 'span'
+                    ? $this->wrapFontFamily($node, $content)
+                    : $content;
 
                 continue;
             }
@@ -435,6 +438,27 @@ class HtmlToLatexService
             'u' => 'underline',
             'sub' => 'textsubscript',
             'sup' => 'textsuperscript',
+            default => '',
+        };
+
+        return $command === '' ? $content : '\\'.$command.'{'.$content.'}';
+    }
+
+    private function wrapFontFamily(DOMNode $node, string $content): string
+    {
+        if ($content === '' || ! $node instanceof \DOMElement) {
+            return $content;
+        }
+
+        $style = $node->getAttribute('style');
+        if (! preg_match('/(?:^|;)\s*font-family\s*:\s*([^;]+)/i', $style, $matches)) {
+            return $content;
+        }
+
+        $command = match (strtolower(trim($matches[1], " \t\n\r\0\x0B\"'"))) {
+            'serif' => 'textrm',
+            'sans-serif' => 'textsf',
+            'monospace' => 'texttt',
             default => '',
         };
 

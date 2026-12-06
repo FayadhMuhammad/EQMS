@@ -16,6 +16,7 @@ class ReviewDecision extends Model
         'moderator_id',
         'decision',
         'feedback_comments',
+        'annotations',
         'is_private_note',
         'created_at',
     ];
@@ -24,6 +25,7 @@ class ReviewDecision extends Model
     {
         return [
             'is_private_note' => 'boolean',
+            'annotations' => 'array',
             'created_at' => 'datetime',
         ];
     }

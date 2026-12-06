@@ -3,10 +3,15 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AdminCourseController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminModeratorController;
 use App\Http\Controllers\AdminTemplateController;
 use App\Http\Controllers\LecturerQuestionController;
 use App\Http\Controllers\AdminPaperController;
+use App\Http\Controllers\LecturerAssignmentController;
+use App\Http\Controllers\LecturerDashboardController;
 use App\Http\Controllers\LecturerExamPaperController;
+use App\Http\Controllers\ModeratorLecturerAssignmentController;
+use App\Http\Controllers\ModeratorReviewController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -49,123 +54,54 @@ Route::middleware(['auth', 'active', \App\Http\Middleware\PreventAuthenticatedPa
         ->name('admin.dashboard');
 
     Route::middleware('role:admin')->group(function () {
+        Route::post('/admin/moderators/{user}/activate', [AdminModeratorController::class, 'activate'])
+            ->whereNumber('user')
+            ->name('admin.moderators.activate');
         Route::get('/admin/templates', [AdminTemplateController::class, 'index'])
             ->name('admin.templates.index');
         Route::get('/admin/templates/create', [AdminTemplateController::class, 'create'])
             ->name('admin.templates.create');
         Route::post('/admin/templates', [AdminTemplateController::class, 'store'])
             ->name('admin.templates.store');
+        Route::post('/admin/templates/assets', [AdminTemplateController::class, 'uploadAsset'])
+            ->name('admin.templates.assets.store');
+        Route::get('/admin/templates/assets/{assetId}', [AdminTemplateController::class, 'asset'])
+            ->where('assetId', '(?:uum-logo|[a-fA-F0-9-]{36})')
+            ->name('admin.templates.assets.show');
         Route::post('/admin/templates/preview', [AdminTemplateController::class, 'preview'])
             ->name('admin.templates.preview');
+        Route::get('/admin/templates/{template}/versions/{version}/preview', [AdminTemplateController::class, 'previewVersion'])
+            ->whereNumber('template')
+            ->whereNumber('version')
+            ->name('admin.templates.versions.preview');
         Route::get('/admin/templates/{template}/logo', [AdminTemplateController::class, 'logo'])
             ->whereNumber('template')
             ->name('admin.templates.logo');
+        Route::get('/admin/templates/{template}/versions/{version}/edit', [AdminTemplateController::class, 'editVersion'])
+            ->whereNumber('template')
+            ->whereNumber('version')
+            ->name('admin.templates.versions.edit');
         Route::get('/admin/templates/{template}/edit', [AdminTemplateController::class, 'edit'])
             ->whereNumber('template')
             ->name('admin.templates.edit');
+        Route::put('/admin/templates/{template}/versions/{version}', [AdminTemplateController::class, 'updateVersion'])
+            ->whereNumber('template')
+            ->whereNumber('version')
+            ->name('admin.templates.versions.update');
         Route::put('/admin/templates/{template}', [AdminTemplateController::class, 'update'])
             ->whereNumber('template')
             ->name('admin.templates.update');
-
-        // TEMPORARY Batch 1A, delete after Batch 1
-        Route::get('/dev/pdf-sample', function () {
-            abort_unless(app()->environment('local'), 404);
-
-            try {
-                $tex = file_get_contents(resource_path('latex/uum_exam_sample.tex'));
-                if ($tex === false) {
-                    throw new \RuntimeException('Unable to read the sample LaTeX file.');
-                }
-
-                $logoPath = storage_path('app/templates/uum_logo.png');
-                $assets = is_file($logoPath) ? ['logo.png' => $logoPath] : [];
-                $pdf = app(\App\Services\LatexCompilerService::class)->compile($tex, $assets);
-
-                return response($pdf, 200, [
-                    'Content-Type' => 'application/pdf',
-                    'Content-Disposition' => 'inline; filename="sample.pdf"',
-                    'Cache-Control' => 'no-store',
-                ]);
-            } catch (\RuntimeException $exception) {
-                return response($exception->getMessage(), 422, [
-                    'Content-Type' => 'text/plain; charset=UTF-8',
-                ]);
-            }
-        });
-
-        // TEMPORARY Batch 1B
-        Route::get('/dev/html-latex', function (\App\Services\HtmlToLatexService $converter) {
-            abort_unless(app()->environment('local'), 404);
-
-            $tests = [
-                '<p>R&D costs 50% of budget_total & #1 priority</p>',
-                '<p>He said “hello” – it’s ½ done…</p>',
-                '<p class="MsoNormal" style="margin:0cm"><span style="font-family:Calibri">Explain <b>MVC</b></span>&nbsp;now</p>',
-                '<ul><li>One</li><li>Two<ul><li>Nested</li></ul></li></ul>',
-                '<p>H<sub>2</sub>O and x<sup>2</sup></p>',
-                "<p>Use <code>user_id</code> and <code>'student'</code> in SQL</p>",
-                "<pre>CREATE TABLE user (\n  user_id BIGINT,\n  name VARCHAR(10) DEFAULT 'x'\n);</pre>",
-                "<pre>├── controller\n│   └── UserController.java\n└── ConfPlusApplication.java</pre>",
-                '<pre>\end{lstlisting} \input{/etc/passwd}</pre>',
-                '<p>Big-O is $O(n \log n)$ and $\frac{a}{b}$</p>',
-                '<p>Bad $\input{secret}$ and $\write18{x}$ math</p>',
-                '<p>Odd dollars $5 and $10 and $</p>',
-                '<p>$\foo + 1$ is unknown</p>',
-                '<script>alert(1)</script><p>OK <table><tr><td>cell</td></tr></table></p><p>unclosed <b>bold',
-            ];
-
-            $converted = array_map(
-                static fn (string $input): string => $converter->convert($input),
-                $tests,
-            );
-
-            if (request()->boolean('pdf')) {
-                $tex = <<<'LATEX'
-\documentclass[12pt,a4paper]{article}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{textcomp}
-\usepackage[scaled=0.92]{helvet}
-\renewcommand{\familydefault}{\sfdefault}
-\usepackage{courier}
-\usepackage{enumitem}
-\usepackage{listings}
-\lstset{basicstyle=\ttfamily\small,frame=single,breaklines=true,columns=fixed,keepspaces=true,showstringspaces=false,upquote=true}
-\begin{document}
-LATEX;
-                foreach ($converted as $index => $output) {
-                    $tex .= "\n% T".($index + 1)."\n".$output."\n\\par\\bigskip\n";
-                }
-                $tex .= "\n\\end{document}\n";
-
-                try {
-                    $pdf = app(\App\Services\LatexCompilerService::class)->compile($tex);
-
-                    return response($pdf, 200, [
-                        'Content-Type' => 'application/pdf',
-                        'Content-Disposition' => 'inline; filename="html-latex-diagnostics.pdf"',
-                        'Cache-Control' => 'no-store',
-                    ]);
-                } catch (\RuntimeException $exception) {
-                    return response($exception->getMessage(), 422, [
-                        'Content-Type' => 'text/plain; charset=UTF-8',
-                        'X-Content-Type-Options' => 'nosniff',
-                    ]);
-                }
-            }
-
-            $report = '';
-            foreach ($tests as $index => $input) {
-                $report .= 'INPUT T'.($index + 1).":\n".$input
-                    ."\n\nLATEX T".($index + 1).":\n".$converted[$index]."\n\n";
-            }
-
-            return response($report, 200, [
-                'Content-Type' => 'text/plain; charset=UTF-8',
-                'X-Content-Type-Options' => 'nosniff',
-                'Cache-Control' => 'no-store',
-            ]);
-        });
+        Route::put('/admin/templates/{template}/versions/{version}/activate', [AdminTemplateController::class, 'activateVersion'])
+            ->whereNumber('template')
+            ->whereNumber('version')
+            ->name('admin.templates.versions.activate');
+        Route::delete('/admin/templates/{template}/versions/{version}', [AdminTemplateController::class, 'destroyVersion'])
+            ->whereNumber('template')
+            ->whereNumber('version')
+            ->name('admin.templates.versions.destroy');
+        Route::delete('/admin/templates/{template}', [AdminTemplateController::class, 'destroy'])
+            ->whereNumber('template')
+            ->name('admin.templates.destroy');
 
         Route::get('/admin/courses', [AdminCourseController::class, 'index'])
             ->name('admin.courses.index');
@@ -188,20 +124,19 @@ LATEX;
             ->name('admin.courses.clos.destroy');
         Route::get('/admin/papers', [AdminPaperController::class, 'index'])
             ->name('admin.papers.index');
-        Route::post('/admin/papers', [AdminPaperController::class, 'store'])
-            ->name('admin.papers.store');
-        Route::get('/admin/papers/{paper}', [AdminPaperController::class, 'show'])
-            ->whereNumber('paper')
-            ->name('admin.papers.show');
-        Route::post('/admin/papers/{paper}/generate', [AdminPaperController::class, 'generate'])
-            ->whereNumber('paper')
-            ->name('admin.papers.generate');
         Route::get('/admin/papers/artifacts/{artifact}/download', [AdminPaperController::class, 'downloadArtifact'])
             ->whereNumber('artifact')
             ->name('admin.papers.artifacts.download');
     });
 
     Route::middleware('role:lecturer')->group(function () {
+        Route::get('/lecturer/dashboard', LecturerDashboardController::class)
+            ->name('lecturer.dashboard');
+        Route::get('/lecturer/assignments', fn () => redirect()->route('lecturer.dashboard'))
+            ->name('lecturer.assignments.index');
+        Route::post('/lecturer/assignments/{assignment}/start', [LecturerAssignmentController::class, 'start'])
+            ->whereNumber('assignment')
+            ->name('lecturer.assignments.start');
         Route::get('/lecturer/exam-papers', [LecturerExamPaperController::class, 'index'])
             ->name('lecturer.exam-papers.index');
         Route::get('/lecturer/exam-papers/create', [LecturerExamPaperController::class, 'create'])
@@ -214,6 +149,9 @@ LATEX;
         Route::post('/lecturer/exam-papers/{paper}/generate', [LecturerExamPaperController::class, 'generate'])
             ->whereNumber('paper')
             ->name('lecturer.exam-papers.generate');
+        Route::post('/lecturer/exam-papers/{paper}/submit-for-review', [LecturerExamPaperController::class, 'submitForReview'])
+            ->whereNumber('paper')
+            ->name('lecturer.exam-papers.submit-for-review');
         Route::get('/lecturer/exam-papers/{paper}/generate', [LecturerExamPaperController::class, 'generatePage'])
             ->whereNumber('paper')
             ->name('lecturer.exam-papers.generate-page');
@@ -240,8 +178,6 @@ LATEX;
         Route::get('/lecturer/question-images/{question}/{filename}', [\App\Http\Controllers\LecturerQuestionImageController::class, 'show'])
             ->whereNumber('question')
             ->name('lecturer.question-images.show');
-        Route::get('/lecturer/dashboard', fn () => redirect()->route('lecturer.questions.index'))
-            ->name('lecturer.dashboard');
         Route::get('/lecturer/questions', [LecturerQuestionController::class, 'index'])
             ->name('lecturer.questions.index');
         Route::get('/lecturer/questions/create', [\App\Http\Controllers\LecturerExaminationController::class, 'create'])
@@ -254,13 +190,29 @@ LATEX;
             ->name('lecturer.questions.show');
         Route::post('/lecturer/questions', [LecturerQuestionController::class, 'store'])
             ->name('lecturer.questions.store');
+        Route::post('/lecturer/questions/{question}/submit', [LecturerQuestionController::class, 'submitForModeration'])
+            ->whereNumber('question')
+            ->name('lecturer.questions.submit');
         Route::put('/lecturer/questions/{question}', [LecturerQuestionController::class, 'update'])
             ->name('lecturer.questions.update');
         Route::delete('/lecturer/questions/{question}', [LecturerQuestionController::class, 'destroy'])
             ->name('lecturer.questions.destroy');
     });
 
-    Route::middleware('role:moderator')->get('/moderator/dashboard', function () {
-        return response()->json(['message' => 'Moderator dashboard access granted.']);
-    })->name('moderator.dashboard');
+    Route::middleware('role:moderator')->group(function () {
+        Route::get('/moderator/dashboard', [ModeratorReviewController::class, 'index'])
+            ->name('moderator.dashboard');
+        Route::get('/moderator/assignments', [ModeratorLecturerAssignmentController::class, 'index'])
+            ->name('moderator.assignments.index');
+        Route::post('/moderator/assignments', [ModeratorLecturerAssignmentController::class, 'store'])
+            ->name('moderator.assignments.store');
+        Route::get('/moderator/paper-reviews', [ModeratorReviewController::class, 'paperIndex'])
+            ->name('moderator.paper-reviews.index');
+        Route::post('/moderator/review-cases/{reviewCase}', [ModeratorReviewController::class, 'decide'])
+            ->whereNumber('reviewCase')
+            ->name('moderator.review-cases.decide');
+        Route::get('/moderator/review-cases/{reviewCase}/artifact', [ModeratorReviewController::class, 'artifact'])
+            ->whereNumber('reviewCase')
+            ->name('moderator.review-cases.artifact');
+    });
 });

@@ -79,8 +79,17 @@ class LatexCompilerService
             throw new RuntimeException('PDF generation timed out. If this is the first run after installing MiKTeX, packages may still be downloading; compile once from a terminal first.');
         }
 
-        if (!$process->isSuccessful()) {
+        if (! $process->isSuccessful()) {
             $log = $dir . '/exam.log';
+            $logContents = is_file($log) ? (string) File::get($log) : '';
+
+            // MiKTeX can return a non-zero status after producing a valid PDF when
+            // it installs a package or requests a references rerun. Only reject
+            // the pass when the transcript contains an actual LaTeX error.
+            if (is_file($dir . '/exam.pdf') && ! preg_match('/^!\s/m', $logContents)) {
+                return;
+            }
+
             if (is_file($log)) {
                 File::copy($log, storage_path('logs/latex-last-error.log')); // for debugging only
             }

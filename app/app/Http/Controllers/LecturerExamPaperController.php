@@ -7,15 +7,20 @@ use App\Models\Examination;
 use App\Models\ExaminationRevision;
 use App\Models\ExaminationSection;
 use App\Models\GeneratedArtifact;
+use App\Models\LecturerAssignment;
 use App\Models\Question;
 use App\Models\QuestionRevision;
 use App\Models\RenderRequest;
+use App\Models\ReviewCase;
 use App\Models\TemplateDefinition;
+use App\Models\TemplateVersion;
 use App\Services\ExaminationService;
+use App\Services\ModerationService;
 use App\Services\PaperPdfGenerationException;
 use App\Services\PaperPdfGenerator;
 use App\Services\PaperQuestionMetrics;
 use App\Services\TemplateLayoutSettings;
+use App\Services\TemplateService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,27 +44,109 @@ class LecturerExamPaperController extends Controller
             ->with(['course', 'currentRevision'])
             ->where('creator_id', $request->user()->id)
             ->latest('updated_at')
+            ->get();
+        $latestArtifacts = GeneratedArtifact::query()
+            ->with('renderRequest.examinationRevision')
+            ->whereHas('renderRequest', fn (Builder $query) => $query
+                ->where('status', 'completed')
+                ->where('request_type', 'final_pdf')
+                ->whereHas('examinationRevision', fn (Builder $revisionQuery) => $revisionQuery
+                    ->whereIn('examination_id', $papers->pluck('id'))))
+            ->latest('id')
             ->get()
-            ->map(fn (Examination $paper): array => [
-                'id' => $paper->id,
-                'title' => $paper->title,
-                'status' => $paper->status,
-                'date' => $paper->examination_date,
-                'courseCode' => $paper->course
-                    ? $paper->course->getAttribute($courseColumns['code'])
-                    : null,
-                'totalMarks' => (float) ($paper->currentRevision?->total_marks ?? 0),
-                'updatedAt' => $paper->updated_at?->toISOString(),
-            ]);
+            ->unique(fn (GeneratedArtifact $artifact): int => (int) $artifact->renderRequest->examinationRevision->examination_id)
+            ->keyBy(fn (GeneratedArtifact $artifact): int => (int) $artifact->renderRequest->examinationRevision->examination_id);
+        $reviewCasesByRevision = ReviewCase::query()
+            ->with(['decisions' => fn ($query) => $query
+                ->where('is_private_note', false)
+                ->latest('created_at')])
+            ->whereIn('target_examination_revision_id', $latestArtifacts
+                ->map(fn (GeneratedArtifact $artifact): int => (int) $artifact->renderRequest->examination_revision_id)
+                ->unique())
+            ->get()
+            ->keyBy('target_examination_revision_id');
+        $paperRows = $papers
+            ->map(function (Examination $paper) use ($courseColumns): array {
+                $meta = is_array($paper->currentRevision?->paper_meta) ? $paper->currentRevision->paper_meta : [];
 
-        return Inertia::render('Lecturer/ExamPapers/Index', ['papers' => $papers]);
+                return [
+                    'id' => $paper->id,
+                    'title' => $paper->title,
+                    'status' => $paper->status,
+                    'currentRevisionId' => (int) ($paper->current_revision_id ?? 0),
+                    'date' => $paper->examination_date,
+                    'courseCode' => $paper->course
+                        ? $paper->course->getAttribute($courseColumns['code'])
+                        : null,
+                    'semesterName' => $this->normalizeSemesterCode(
+                        (string) ($meta['semester_name'] ?? ''),
+                        (string) ($meta['session'] ?? ''),
+                    ),
+                    'session' => (string) ($meta['session'] ?? ''),
+                    'generatedSemesterName' => '',
+                    'generatedSession' => '',
+                    'totalMarks' => (float) ($paper->currentRevision?->total_marks ?? 0),
+                    'updatedAt' => $paper->updated_at?->toISOString(),
+                    'downloadUrl' => null,
+                ];
+            });
+        $paperRows = $paperRows->map(function (array $row) use ($latestArtifacts, $reviewCasesByRevision): array {
+            $artifact = $latestArtifacts->get($row['id']);
+            if ($artifact) {
+                $revision = $artifact->renderRequest?->examinationRevision;
+                $meta = is_array($revision?->paper_meta) ? $revision->paper_meta : [];
+                $row['generatedSession'] = trim((string) ($meta['session'] ?? ''));
+                $row['generatedSemesterName'] = $this->normalizeSemesterCode(
+                    (string) ($meta['semester_name'] ?? ''),
+                    $row['generatedSession'],
+                );
+                $row['downloadUrl'] = route('lecturer.exam-papers.artifacts.download', [
+                    'paper' => $row['id'],
+                    'artifact' => $artifact->id,
+                    'inline' => 0,
+                ]);
+                $reviewCase = $reviewCasesByRevision->get($revision?->id);
+                $reviewDecision = $reviewCase?->status === 'completed'
+                    ? $reviewCase->decisions->first()
+                    : null;
+                $row['reviewStatus'] = $reviewDecision?->decision ?? $reviewCase?->status;
+                $row['hasReviewNotes'] = $reviewDecision !== null
+                    && (filled($reviewDecision->feedback_comments) || ! empty($reviewDecision->annotations));
+                $row['canSubmitForReview'] = $revision !== null
+                    && (int) $revision->id === (int) $row['currentRevisionId']
+                    && $reviewCase === null
+                    && $row['status'] === 'generated';
+            } else {
+                $row['reviewStatus'] = null;
+                $row['hasReviewNotes'] = false;
+                $row['canSubmitForReview'] = false;
+            }
+
+            unset($row['currentRevisionId']);
+
+            return $row;
+        });
+
+        return Inertia::render('Lecturer/ExamPapers/Index', ['papers' => $paperRows]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request, TemplateService $templateService): Response
     {
         $courses = $this->courses();
-        $templates = $this->templates();
-        $defaultCourseId = Question::query()
+        $assignment = null;
+        if ($request->filled('assignment')) {
+            $assignment = LecturerAssignment::query()
+                ->where('lecturer_id', $request->user()->id)
+                ->with('course')
+                ->findOrFail((int) $request->query('assignment'));
+            abort_unless(in_array($assignment->status, ['assigned', 'in_progress'], true), 409);
+            $courses = $courses
+                ->where('id', $assignment->course_id)
+                ->values();
+            abort_if($courses->isEmpty(), 404);
+        }
+        $templates = $this->templates($templateService);
+        $defaultCourseId = $assignment?->course_id ?? Question::query()
             ->where('author_id', $request->user()->id)
             ->where('status', '!=', 'deleted')
             ->whereNotNull('current_revision_id')
@@ -76,11 +163,13 @@ class LecturerExamPaperController extends Controller
 
         return Inertia::render('Lecturer/ExamPapers/Edit', [
             'paper' => null,
+            'review' => null,
+            'assignment' => $assignment ? $this->assignmentPayload($assignment) : null,
             'initialState' => [
                 'details' => [
                     'courseId' => $defaultCourseId,
-                    'examType' => 'FINAL EXAMINATION',
-                    'semesterName' => 'FIRST SEMESTER',
+                    'examType' => $assignment?->exam_type ?? 'FINAL EXAMINATION',
+                    'semesterName' => '',
                     'session' => '',
                     'venue' => '',
                     'date' => '',
@@ -91,7 +180,7 @@ class LecturerExamPaperController extends Controller
                 ],
                 'sections' => [[
                     'key' => 'section-1',
-                    'title' => 'Structured Questions',
+                    'title' => 'STRUCTURED QUESTIONS',
                     'instructions' => 'Answer ALL questions in the space provided.',
                     'questions' => [],
                 ]],
@@ -100,7 +189,6 @@ class LecturerExamPaperController extends Controller
             'templates' => $templates,
             'pickerQuestions' => $this->pickerQuestions($request, (int) $defaultCourseId),
             'csrfToken' => $request->session()->token(),
-            'generatedPdfs' => [],
         ]);
     }
 
@@ -113,14 +201,31 @@ class LecturerExamPaperController extends Controller
         ]);
     }
 
-    public function store(Request $request, ExaminationService $examinations, PaperQuestionMetrics $metrics): RedirectResponse
+    public function store(
+        Request $request,
+        ExaminationService $examinations,
+        PaperQuestionMetrics $metrics,
+        TemplateService $templateService,
+    ): RedirectResponse
     {
         $validated = $this->validatePaper($request);
         $this->validateReadableSelections($request, $validated);
 
-        $paper = DB::transaction(function () use ($request, $validated, $examinations, $metrics): Examination {
+        $paper = DB::transaction(function () use ($request, $validated, $examinations, $metrics, $templateService): Examination {
             $details = $validated['details'];
+            $assignment = isset($validated['assignmentId'])
+                ? LecturerAssignment::query()
+                    ->where('lecturer_id', $request->user()->id)
+                    ->lockForUpdate()
+                    ->findOrFail($validated['assignmentId'])
+                : null;
+            if ($assignment) {
+                abort_if($assignment->examination_id !== null, 409);
+                $this->validateAssignmentPaperDetails($assignment, $details);
+                abort_unless(in_array($assignment->status, ['assigned', 'in_progress'], true), 409);
+            }
             $course = Course::query()->findOrFail($details['courseId']);
+            $paperMeta = $this->paperMeta($details, $templateService);
             $paper = $examinations->createExamination(
                 [
                     'course_id' => $course->id,
@@ -133,13 +238,20 @@ class LecturerExamPaperController extends Controller
                 ],
                 [
                     'duration_minutes' => $details['durationMinutes'],
-                    'paper_meta' => $this->paperMeta($details),
+                    'template_version_id' => $paperMeta['template_version_id'],
+                    'paper_meta' => $paperMeta,
                     'created_by' => $request->user()->id,
                     'change_summary' => 'Initial lecturer paper draft',
                 ],
             );
 
             $this->replaceStructure($paper->currentRevision, $validated['sections'], $metrics, $examinations);
+            if ($assignment) {
+                $assignment->update([
+                    'examination_id' => $paper->id,
+                    'status' => 'in_progress',
+                ]);
+            }
 
             return $paper->fresh();
         });
@@ -148,11 +260,21 @@ class LecturerExamPaperController extends Controller
             ->with('success', 'Examination paper saved.');
     }
 
-    public function edit(Request $request, int $paper, PaperQuestionMetrics $metrics): Response
+    public function edit(
+        Request $request,
+        int $paper,
+        PaperQuestionMetrics $metrics,
+        TemplateService $templateService,
+    ): Response
     {
         $exam = $this->ownedPaper($request, $paper);
         $revision = $exam->revisions()->orderByDesc('revision_number')->firstOrFail();
         $exam->load('course');
+        $assignment = LecturerAssignment::query()
+            ->where('lecturer_id', $request->user()->id)
+            ->where('examination_id', $exam->id)
+            ->with('course')
+            ->first();
         $generatedPdfs = GeneratedArtifact::query()
             ->with('renderRequest.examinationRevision')
             ->whereHas('renderRequest', fn (Builder $query) => $query
@@ -164,19 +286,56 @@ class LecturerExamPaperController extends Controller
             ->map(function (GeneratedArtifact $artifact) use ($exam): array {
                 $renderRequest = $artifact->renderRequest;
                 $revision = $renderRequest->examinationRevision;
+                $meta = is_array($revision->paper_meta) ? $revision->paper_meta : [];
 
                 return [
                     'revisionNumber' => $revision->revision_number,
                     'createdAt' => $artifact->created_at?->toISOString(),
+                    'templateVersionId' => (int) $renderRequest->template_version_id,
+                    'semesterName' => $this->normalizeSemesterCode(
+                        (string) ($meta['semester_name'] ?? ''),
+                        (string) ($meta['session'] ?? ''),
+                    ),
+                    'session' => trim((string) ($meta['session'] ?? '')),
                     'url' => route('lecturer.exam-papers.artifacts.download', [
                         'paper' => $exam->id,
                         'artifact' => $artifact->id,
                         'inline' => 1,
                     ]),
+                    'downloadUrl' => route('lecturer.exam-papers.artifacts.download', [
+                        'paper' => $exam->id,
+                        'artifact' => $artifact->id,
+                        'inline' => 0,
+                    ]),
                 ];
             })
             ->values();
         $latestPdf = $generatedPdfs->firstWhere('revisionNumber', $revision->revision_number);
+        $reviewCase = ReviewCase::query()
+            ->where('case_type', 'examination_revision')
+            ->where('status', 'completed')
+            ->whereHas('targetExaminationRevision', fn (Builder $query) => $query->where('examination_id', $exam->id))
+            ->whereHas('decisions', fn (Builder $query) => $query->where('is_private_note', false))
+            ->with([
+                'targetExaminationRevision',
+                'decisions' => fn ($query) => $query
+                    ->where('is_private_note', false)
+                    ->latest('created_at'),
+            ])
+            ->latest('updated_at')
+            ->first();
+        $reviewDecision = $reviewCase?->decisions->first();
+        $reviewRevision = $reviewCase?->targetExaminationRevision;
+        $reviewPdf = $reviewRevision
+            ? $generatedPdfs->firstWhere('revisionNumber', (int) $reviewRevision->revision_number)
+            : null;
+        $review = $reviewDecision && $reviewRevision ? [
+            'status' => $reviewDecision->decision,
+            'revisionNumber' => (int) $reviewRevision->revision_number,
+            'feedback' => $reviewDecision->feedback_comments,
+            'annotations' => $reviewDecision->annotations ?? [],
+            'pdfUrl' => $reviewPdf['url'] ?? null,
+        ] : null;
 
         return Inertia::render('Lecturer/ExamPapers/Edit', [
             'paper' => [
@@ -185,19 +344,27 @@ class LecturerExamPaperController extends Controller
                 'status' => $exam->status,
                 'revisionNumber' => $revision->revision_number,
                 'latestPdfUrl' => $latestPdf['url'] ?? null,
+                'latestPdfDownloadUrl' => $latestPdf['downloadUrl'] ?? null,
             ],
+            'review' => $review,
+            'assignment' => $assignment ? $this->assignmentPayload($assignment) : null,
             'initialState' => $this->stateFor($exam, $revision, $metrics),
             'courses' => $this->courses(),
-            'templates' => $this->templates(),
+            'generatedPdfs' => $generatedPdfs,
+            'templates' => $this->templates(
+                $templateService,
+                $this->paperTemplateDefinitionId($revision),
+                $latestPdf['templateVersionId'] ?? null,
+            ),
             'pickerQuestions' => $this->pickerQuestions($request, (int) $exam->course_id),
             'csrfToken' => $request->session()->token(),
-            'generatedPdfs' => $generatedPdfs,
         ]);
     }
 
     public function generate(Request $request, int $paper, PaperPdfGenerator $generator)
     {
         $exam = $this->ownedPaper($request, $paper);
+        abort_unless($exam->status !== 'pending_review', 409, 'This paper cannot be regenerated while it is under review.');
 
         try {
             $artifactFile = $generator->generate($exam, 'question');
@@ -208,12 +375,29 @@ class LecturerExamPaperController extends Controller
                 'exception' => $exception,
             ]);
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'The paper is saved, but PDF generation failed: '.Str::limit($exception->getMessage(), 250),
+                ], 422);
+            }
+
             return redirect()->route('lecturer.exam-papers.edit', $exam->id)
                 ->with('error', 'The paper is saved, but PDF generation failed: '.Str::limit($exception->getMessage(), 250));
         }
 
         try {
-            DB::transaction(function () use ($request, $exam, $artifactFile): void {
+            $artifact = DB::transaction(function () use ($request, $exam, $artifactFile): GeneratedArtifact {
+                $revision = ExaminationRevision::query()
+                    ->lockForUpdate()
+                    ->findOrFail($artifactFile['revision_id']);
+                $paperMeta = is_array($revision->paper_meta) ? $revision->paper_meta : [];
+                if ($paperMeta !== []) {
+                    $paperMeta['template_version_id'] = $artifactFile['template_version_id'];
+                    $revision->paper_meta = $paperMeta;
+                }
+                $revision->template_version_id = $artifactFile['template_version_id'];
+                $revision->save();
+
                 $renderRequest = RenderRequest::create([
                     'examination_revision_id' => $artifactFile['revision_id'],
                     'template_version_id' => $artifactFile['template_version_id'],
@@ -221,7 +405,7 @@ class LecturerExamPaperController extends Controller
                     'request_type' => 'final_pdf',
                     'status' => 'completed',
                 ]);
-                GeneratedArtifact::create([
+                $createdArtifact = GeneratedArtifact::create([
                     'render_request_id' => $renderRequest->id,
                     'file_path' => $artifactFile['path'],
                     'disk' => $artifactFile['disk'],
@@ -232,6 +416,8 @@ class LecturerExamPaperController extends Controller
                     'created_at' => now(),
                 ]);
                 $exam->update(['status' => 'generated']);
+
+                return $createdArtifact;
             });
         } catch (\Throwable $exception) {
             if (! Storage::disk($artifactFile['disk'])->delete($artifactFile['path'])) {
@@ -243,6 +429,21 @@ class LecturerExamPaperController extends Controller
             }
 
             throw $exception;
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'previewUrl' => route('lecturer.exam-papers.artifacts.download', [
+                    'paper' => $exam->id,
+                    'artifact' => $artifact->id,
+                    'inline' => 1,
+                ]),
+                'downloadUrl' => route('lecturer.exam-papers.artifacts.download', [
+                    'paper' => $exam->id,
+                    'artifact' => $artifact->id,
+                    'inline' => 0,
+                ]),
+            ]);
         }
 
         return response()->file(Storage::disk($artifactFile['disk'])->path($artifactFile['path']), [
@@ -281,15 +482,84 @@ class LecturerExamPaperController extends Controller
         ]);
     }
 
+    public function submitForReview(
+        Request $request,
+        int $paper,
+        ModerationService $moderation,
+    ): RedirectResponse {
+        $exam = $this->ownedPaper($request, $paper);
+
+        DB::transaction(function () use ($exam, $moderation): void {
+            $exam = Examination::query()->lockForUpdate()->findOrFail($exam->id);
+            $revision = $exam->revisions()->orderByDesc('revision_number')->lockForUpdate()->firstOrFail();
+            if ($exam->status === 'pending_review') {
+                throw ValidationException::withMessages([
+                    'paper' => 'This paper is already awaiting moderator review.',
+                ]);
+            }
+
+            if (ReviewCase::query()
+                ->where('target_examination_revision_id', $revision->id)
+                ->exists()) {
+                throw ValidationException::withMessages([
+                    'paper' => 'This paper revision has already been submitted for review. Create a new revision to submit it again.',
+                ]);
+            }
+
+            $finalPdf = GeneratedArtifact::query()
+                ->whereHas('renderRequest', fn (Builder $query) => $query
+                    ->where('examination_revision_id', $revision->id)
+                    ->where('request_type', 'final_pdf')
+                    ->where('status', 'completed'))
+                ->latest('id')
+                ->first();
+
+            if (
+                $exam->status !== 'generated'
+                || ! $finalPdf
+                || ! Storage::disk($finalPdf->disk)->exists($finalPdf->file_path)
+            ) {
+                throw ValidationException::withMessages([
+                    'paper' => 'Generate a PDF for the latest paper revision before submitting it for review.',
+                ]);
+            }
+
+            $moderation->createExaminationReviewCase($revision);
+            $exam->update(['status' => 'pending_review']);
+            LecturerAssignment::query()
+                ->where('examination_id', $exam->id)
+                ->update(['status' => 'submitted']);
+        });
+
+        return redirect()->route('lecturer.exam-papers.index')
+            ->with('success', 'Examination paper submitted for moderation.');
+    }
+
     public function update(
         Request $request,
         int $paper,
         ExaminationService $examinations,
         PaperQuestionMetrics $metrics,
+        TemplateService $templateService,
     ): RedirectResponse {
         $exam = $this->ownedPaper($request, $paper);
+        if ($exam->status === 'pending_review') {
+            throw ValidationException::withMessages([
+                'paper' => 'This paper cannot be edited while it is under review.',
+            ]);
+        }
         $validated = $this->validatePaper($request);
         $this->validateReadableSelections($request, $validated);
+        $assignment = LecturerAssignment::query()
+            ->where('lecturer_id', $request->user()->id)
+            ->where('examination_id', $exam->id)
+            ->first();
+        if ($assignment) {
+            abort_unless((int) ($validated['assignmentId'] ?? 0) === (int) $assignment->id, 404);
+            $this->validateAssignmentPaperDetails($assignment, $validated['details']);
+        } elseif (isset($validated['assignmentId'])) {
+            abort(404);
+        }
         $hasQuestions = collect($validated['sections'])
             ->sum(fn (array $section): int => count($section['questions'])) > 0;
         if ($hasQuestions && (int) $validated['details']['courseId'] !== (int) $exam->course_id) {
@@ -298,7 +568,7 @@ class LecturerExamPaperController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($request, $exam, $validated, $examinations, $metrics): void {
+        DB::transaction(function () use ($request, $exam, $validated, $examinations, $metrics, $templateService): void {
             $details = $validated['details'];
             $course = Course::query()->findOrFail($details['courseId']);
             $exam->update([
@@ -310,12 +580,35 @@ class LecturerExamPaperController extends Controller
             ]);
 
             $revision = $exam->revisions()->orderByDesc('revision_number')->firstOrFail();
+            $existingMeta = is_array($revision->paper_meta) ? $revision->paper_meta : [];
+            if (! isset($existingMeta['template_definition_id']) && $revision->template_version_id !== null) {
+                $existingVersion = TemplateVersion::query()->find($revision->template_version_id);
+                if ($existingVersion) {
+                    $existingMeta['template_definition_id'] = (int) $existingVersion->template_definition_id;
+                    $existingMeta['template_version_id'] = (int) $existingVersion->id;
+                }
+            }
+            if (
+                isset($existingMeta['template_definition_id'])
+                && (int) $existingMeta['template_definition_id'] === (int) $details['templateDefinitionId']
+                && empty($existingMeta['template_version_id'])
+            ) {
+                $renderedVersionId = $revision->renderRequests()
+                    ->where('status', 'completed')
+                    ->where('request_type', 'final_pdf')
+                    ->latest('id')
+                    ->value('template_version_id');
+                if ($renderedVersionId !== null) {
+                    $existingMeta['template_version_id'] = (int) $renderedVersionId;
+                }
+            }
             $revisionData = [
                 'duration_minutes' => $details['durationMinutes'],
-                'paper_meta' => $this->paperMeta($details),
+                'paper_meta' => $this->paperMeta($details, $templateService, $existingMeta),
                 'created_by' => $request->user()->id,
                 'change_summary' => 'Lecturer updated paper details and structure',
             ];
+            $revisionData['template_version_id'] = $revisionData['paper_meta']['template_version_id'];
 
             if ($exam->status !== 'draft') {
                 $revision = $examinations->createRevision($exam, $revisionData);
@@ -323,6 +616,7 @@ class LecturerExamPaperController extends Controller
             } else {
                 $revision->update([
                     'duration_minutes' => $revisionData['duration_minutes'],
+                    'template_version_id' => $revisionData['template_version_id'],
                     'paper_meta' => $revisionData['paper_meta'],
                 ]);
             }
@@ -337,6 +631,11 @@ class LecturerExamPaperController extends Controller
     {
         $exam = $this->ownedPaper($request, $paper);
         $revisionIds = $exam->revisions()->pluck('id');
+        if (ReviewCase::query()->whereIn('target_examination_revision_id', $revisionIds)->exists()) {
+            throw ValidationException::withMessages([
+                'paper' => 'This paper cannot be deleted because it has been submitted for review.',
+            ]);
+        }
         $artifacts = GeneratedArtifact::query()
             ->whereHas('renderRequest', fn (Builder $query) => $query->whereIn('examination_revision_id', $revisionIds))
             ->get(['id', 'render_request_id', 'file_path', 'disk']);
@@ -353,6 +652,12 @@ class LecturerExamPaperController extends Controller
             DB::table('examination_sections')
                 ->whereIn('examination_revision_id', $revisionIds)
                 ->delete();
+            LecturerAssignment::query()
+                ->where('examination_id', $exam->id)
+                ->update([
+                    'examination_id' => null,
+                    'status' => 'assigned',
+                ]);
             $exam->revisions()->delete();
             $exam->delete();
         });
@@ -372,9 +677,30 @@ class LecturerExamPaperController extends Controller
         return $exam;
     }
 
+    private function normalizeSemesterCode(string $semesterName, string $session): string
+    {
+        $semesterName = strtoupper(trim($semesterName));
+        if (preg_match('/^A\d{3}$/', $semesterName) === 1) {
+            return $semesterName;
+        }
+
+        $semesterNumber = match (true) {
+            str_contains($semesterName, 'FIRST SEMESTER'), preg_match('/^SEMESTER\s*1\b/', $semesterName) === 1 => 1,
+            str_contains($semesterName, 'SECOND SEMESTER'), preg_match('/^SEMESTER\s*2\b/', $semesterName) === 1 => 2,
+            default => null,
+        };
+        if ($semesterNumber === null || preg_match('/^(\d{4})\/(\d{4})$/', trim($session), $sessionMatch) !== 1
+            || (int) $sessionMatch[2] !== (int) $sessionMatch[1] + 1) {
+            return '';
+        }
+
+        return 'A'.substr($sessionMatch[1], -2).$semesterNumber;
+    }
+
     private function validatePaper(Request $request): array
     {
         $validated = $request->validate([
+            'assignmentId' => ['sometimes', 'integer', 'exists:lecturer_assignments,id'],
             'details.courseId' => ['required', 'integer', 'exists:courses,id'],
             'details.examType' => ['required', 'string', 'max:100'],
             'details.semesterName' => ['nullable', 'string', 'max:100'],
@@ -391,6 +717,23 @@ class LecturerExamPaperController extends Controller
             'sections.*.questions' => ['required', 'array'],
             'sections.*.questions.*.questionRevisionId' => ['required', 'integer', 'distinct', 'exists:question_revisions,id'],
         ]);
+        $validated['sections'] = array_map(
+            fn (array $section): array => [...$section, 'title' => mb_strtoupper($section['title'])],
+            $validated['sections'],
+        );
+
+        $semesterName = trim((string) ($validated['details']['semesterName'] ?? ''));
+        if (preg_match('/^A\d{3}$/', $semesterName) === 1) {
+            $sessionMatch = [];
+            $validSession = preg_match('/^(\d{4})\/(\d{4})$/', trim((string) ($validated['details']['session'] ?? '')), $sessionMatch) === 1
+                && (int) $sessionMatch[2] === (int) $sessionMatch[1] + 1;
+            $expectedSemesterPrefix = $validSession ? 'A'.substr($sessionMatch[1], -2) : '';
+            if (! $validSession || ! in_array($semesterName, [$expectedSemesterPrefix.'1', $expectedSemesterPrefix.'2'], true)) {
+                throw ValidationException::withMessages([
+                    'details.semesterName' => 'Select a semester code that matches the academic session.',
+                ]);
+            }
+        }
 
         $count = collect($validated['sections'])->sum(fn (array $section): int => count($section['questions']));
         if ($count > 60) {
@@ -438,15 +781,53 @@ class LecturerExamPaperController extends Controller
         }
     }
 
-    private function paperMeta(array $details): array
+    private function paperMeta(
+        array $details,
+        TemplateService $templateService,
+        array $existingMeta = [],
+    ): array
     {
+        $definitionId = (int) $details['templateDefinitionId'];
+        $pinnedVersionId = isset($existingMeta['template_definition_id'])
+            && (int) $existingMeta['template_definition_id'] === $definitionId
+            ? (int) ($existingMeta['template_version_id'] ?? 0)
+            : 0;
+
         return [
             'exam_type' => $details['examType'],
             'semester_name' => $details['semesterName'] ?? null,
             'session' => $details['session'] ?? null,
             'answer_in_space' => (bool) $details['answerInSpace'],
-            'template_definition_id' => (int) $details['templateDefinitionId'],
+            'template_definition_id' => $definitionId,
+            'template_version_id' => $this->templateVersionId($definitionId, $templateService, $pinnedVersionId),
         ];
+    }
+
+    private function templateVersionId(
+        int $definitionId,
+        TemplateService $templateService,
+        int $pinnedVersionId = 0,
+    ): int
+    {
+        $definition = TemplateDefinition::query()->find($definitionId);
+        $version = $definition
+            ? $templateService->getActiveVersion($definition)
+                ?? ($pinnedVersionId > 0
+                    ? TemplateVersion::query()
+                        ->whereKey($pinnedVersionId)
+                        ->where('template_definition_id', $definitionId)
+                        ->first()
+                    : null)
+                ?? $templateService->getMostUsedVersion($definition)
+            : null;
+
+        if (! $version) {
+            throw ValidationException::withMessages([
+                'details.templateDefinitionId' => 'The selected template has no active version.',
+            ]);
+        }
+
+        return (int) $version->id;
     }
 
     private function paperTitle(Course $course, string $examType): string
@@ -454,6 +835,41 @@ class LecturerExamPaperController extends Controller
         $column = Schema::hasColumn('courses', 'code') ? 'code' : 'course_code';
 
         return trim($course->getAttribute($column).' '.$examType);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function assignmentPayload(LecturerAssignment $assignment): array
+    {
+        $columns = $this->courseColumns();
+
+        return [
+            'id' => $assignment->id,
+            'title' => $assignment->title,
+            'courseCode' => $assignment->course?->getAttribute($columns['code']),
+            'courseTitle' => $assignment->course?->getAttribute($columns['title']),
+            'examType' => $assignment->exam_type,
+            'instructions' => $assignment->instructions,
+            'dueAt' => $assignment->due_at?->format('Y-m-d'),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $details
+     */
+    private function validateAssignmentPaperDetails(LecturerAssignment $assignment, array $details): void
+    {
+        $errors = [];
+        if ((int) $details['courseId'] !== (int) $assignment->course_id) {
+            $errors['details.courseId'] = 'The course is fixed by this assignment.';
+        }
+        if (mb_strtoupper(trim((string) $details['examType'])) !== mb_strtoupper(trim($assignment->exam_type))) {
+            $errors['details.examType'] = 'The exam type is fixed by this assignment.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     private function courses(): Collection
@@ -478,14 +894,34 @@ class LecturerExamPaperController extends Controller
         ];
     }
 
-    private function templates(): Collection
+    private function templates(
+        TemplateService $templateService,
+        ?int $preserveDefinitionId = null,
+        ?int $preserveVersionId = null,
+    ): Collection
     {
         return TemplateDefinition::query()
-            ->with('versions')
+            ->with(['versions' => fn ($query) => $query->orderByDesc('version_number')])
+            ->where(function ($query) use ($preserveDefinitionId): void {
+                $query->whereHas('versions', fn ($versions) => $versions->where('is_approved', true));
+                if ($preserveDefinitionId !== null) {
+                    $query->orWhere('id', $preserveDefinitionId);
+                }
+            })
             ->orderBy('name')
             ->get()
-            ->map(function (TemplateDefinition $template): array {
-                $version = $template->versions->sortByDesc('version_number')->first();
+            ->map(function (TemplateDefinition $template) use (
+                $templateService,
+                $preserveDefinitionId,
+                $preserveVersionId,
+            ): array {
+                $currentVersion = $template->versions->firstWhere('is_approved', true);
+                $version = $currentVersion;
+                if ($version === null && $template->id === $preserveDefinitionId && $preserveVersionId !== null) {
+                    $version = $template->versions->firstWhere('id', $preserveVersionId);
+                }
+                $version ??= $templateService->getMostUsedVersion($template);
+                $version ??= $template->versions->first();
                 $settings = is_array($version?->layout_settings_json) ? $version->layout_settings_json : [];
                 $settings = app(TemplateLayoutSettings::class)->normalize($settings);
                 $pageSettings = $settings['page'];
@@ -493,14 +929,33 @@ class LecturerExamPaperController extends Controller
 
                 return [
                     'id' => $template->id,
-                    'name' => $template->name.($template->code === 'UUM-EXAM' ? ' (default)' : ''),
-                    'isDefault' => $template->code === 'UUM-EXAM',
+                    'name' => $template->name,
+                    'isCurrent' => $currentVersion !== null,
+                    'versionNumber' => $version?->version_number,
                     'answerSpacePerMark' => (float) ($pageSettings['answerSpacePerMark'] ?? $pageSettings['answer_space_per_mark'] ?? 2.5),
                     'minAnswerSpace' => (float) $questionSettings['minAnswerSpaceCm'],
                 ];
             })
-            ->sortBy(fn (array $template): string => ($template['isDefault'] ? '0' : '1').$template['name'])
+            ->sortBy(fn (array $template): string => ($template['isCurrent'] ? '0' : '1').$template['name'])
             ->values();
+    }
+
+    private function paperTemplateDefinitionId(ExaminationRevision $revision): ?int
+    {
+        $meta = is_array($revision->paper_meta) ? $revision->paper_meta : [];
+        if (isset($meta['template_definition_id'])) {
+            return (int) $meta['template_definition_id'];
+        }
+
+        if ($revision->template_version_id === null) {
+            return null;
+        }
+
+        $definitionId = TemplateVersion::query()
+            ->whereKey($revision->template_version_id)
+            ->value('template_definition_id');
+
+        return $definitionId === null ? null : (int) $definitionId;
     }
 
     private function pickerQuestions(Request $request, int $courseId): Collection
@@ -512,6 +967,7 @@ class LecturerExamPaperController extends Controller
         return Question::query()
             ->readableBy($request->user())
             ->where('course_id', $courseId)
+            ->where('status', 'approved')
             ->whereNotNull('current_revision_id')
             ->with([
                 'currentRevision.topics:id,name',
@@ -535,6 +991,9 @@ class LecturerExamPaperController extends Controller
             'questionId' => $questionId,
             'questionRevisionId' => $revision->id,
             'promptHtml' => $revision->prompt_text,
+            'questionTypeLabel' => $revision->questionType
+                ? (Str::contains(Str::lower($revision->questionType->name), ['multiple', 'mcq']) ? 'Multiple Choice' : 'Structured Question')
+                : null,
             'defaultMarks' => (float) $revision->default_marks,
             'marks' => $metrics['marks'],
             'partCount' => $metrics['partCount'],
@@ -593,26 +1052,30 @@ class LecturerExamPaperController extends Controller
         if ($sections->isEmpty()) {
             $sections->push([
                 'key' => 'section-new-1',
-                'title' => 'Structured Questions',
+                'title' => 'STRUCTURED QUESTIONS',
                 'instructions' => 'Answer ALL questions in the space provided.',
                 'questions' => [],
             ]);
         }
 
         $date = $exam->getRawOriginal('examination_date');
+        $templateDefinitionId = $this->paperTemplateDefinitionId($revision);
 
         return [
             'details' => [
                 'courseId' => (int) $exam->course_id,
                 'examType' => (string) ($meta['exam_type'] ?? ''),
-                'semesterName' => (string) ($meta['semester_name'] ?? ''),
+                'semesterName' => $this->normalizeSemesterCode(
+                    (string) ($meta['semester_name'] ?? ''),
+                    (string) ($meta['session'] ?? ''),
+                ),
                 'session' => (string) ($meta['session'] ?? ''),
                 'venue' => (string) ($exam->venue ?? ''),
                 'date' => $date ? substr((string) $date, 0, 10) : '',
                 'startTime' => $exam->examination_time ? substr((string) $exam->examination_time, 0, 5) : '',
                 'durationMinutes' => (string) ($revision->duration_minutes ?? ''),
                 'answerInSpace' => (bool) ($meta['answer_in_space'] ?? true),
-                'templateDefinitionId' => (string) ($meta['template_definition_id'] ?? ''),
+                'templateDefinitionId' => $templateDefinitionId === null ? '' : (string) $templateDefinitionId,
             ],
             'sections' => $sections,
         ];

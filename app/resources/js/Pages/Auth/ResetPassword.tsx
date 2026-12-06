@@ -1,9 +1,13 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { EqmsMark } from '@/components/EqmsMark';
+import { PasswordVisibilityToggle } from '@/components/PasswordVisibilityToggle';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useLocale } from '@/components/LocaleContext';
 
 interface ResetPasswordProps {
     [key: string]: unknown;
@@ -20,6 +24,9 @@ interface ResetPasswordForm {
 
 export default function ResetPassword() {
     const { token, email } = usePage<ResetPasswordProps>().props;
+    const [showPassword, setShowPassword] = useState(false);
+    const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
+    const { t } = useLocale();
     const { data, setData, post, processing, errors } = useForm<ResetPasswordForm>({
         token,
         email,
@@ -33,22 +40,22 @@ export default function ResetPassword() {
     };
 
     return (
-        <main className="flex flex-1 items-center justify-center bg-slate-100 px-4 py-12 text-slate-900 sm:px-6">
-            <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-9">
-                <Link href="/login" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-                    <span className="flex size-10 items-center justify-center rounded-lg bg-blue-950 text-sm font-bold text-white">EQ</span>
-                    <span className="text-sm font-bold tracking-[0.16em] text-slate-950">EQMS</span>
+        <main className="flex flex-1 items-center justify-center bg-background px-4 py-12 text-ink sm:px-6">
+            <section className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-[var(--surface-shadow)] sm:p-9">
+                <Link href="/login" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <span className="flex size-10 items-center justify-center text-navy"><EqmsMark className="size-9" /></span>
+                    <span className="text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>
                 </Link>
 
                 <header className="mt-8">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-800">Account recovery</p>
-                    <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Choose a new password</h1>
-                    <p className="mt-3 text-sm leading-6 text-slate-600">Set a new password for your EQMS account.</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t('Account recovery')}</p>
+                    <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy">{t('Choose a new password')}</h1>
+                    <p className="mt-3 text-sm leading-6 text-muted-text">{t('Set a new password for your EQMS account.')}</p>
                 </header>
 
                 <form onSubmit={submit} className="mt-6 space-y-5">
                     <div>
-                        <Label htmlFor="reset-email" className="text-sm font-medium text-slate-800">Email address</Label>
+                        <Label htmlFor="reset-email" className="text-sm font-medium text-ink">{t('Email address')}</Label>
                         <Input
                             id="reset-email"
                             type="email"
@@ -60,54 +67,70 @@ export default function ResetPassword() {
                             aria-describedby={errors.email ? 'reset-email-error' : undefined}
                             className="mt-2"
                         />
-                        {errors.email && <p id="reset-email-error" className="mt-2 text-sm text-red-700" role="alert">{errors.email}</p>}
+                        {errors.email && <p id="reset-email-error" className="mt-2 text-sm text-danger" role="alert">{t(errors.email)}</p>}
                     </div>
 
                     <div>
-                        <Label htmlFor="reset-password" className="text-sm font-medium text-slate-800">New password</Label>
-                        <Input
-                            id="reset-password"
-                            type="password"
-                            autoComplete="new-password"
-                            required
-                            minLength={8}
-                            value={data.password}
-                            onChange={(event) => setData('password', event.target.value)}
-                            aria-invalid={Boolean(errors.password)}
-                            aria-describedby={errors.password ? 'reset-password-error' : undefined}
-                            className="mt-2"
-                        />
-                        {errors.password && <p id="reset-password-error" className="mt-2 text-sm text-red-700" role="alert">{errors.password}</p>}
+                        <Label htmlFor="reset-password" className="text-sm font-medium text-ink">{t('New password')}</Label>
+                        <div className="relative mt-2">
+                            <Input
+                                id="reset-password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="new-password"
+                                required
+                                minLength={8}
+                                value={data.password}
+                                onChange={(event) => setData('password', event.target.value)}
+                                aria-invalid={Boolean(errors.password)}
+                                aria-describedby={errors.password ? 'reset-password-error' : undefined}
+                                className="pr-12"
+                            />
+                            <PasswordVisibilityToggle
+                                visible={showPassword}
+                                label={t('new password')}
+                                onToggle={() => setShowPassword((visible) => !visible)}
+                                className="absolute right-1 top-1/2 size-10 -translate-y-1/2"
+                            />
+                        </div>
+                        {errors.password && <p id="reset-password-error" className="mt-2 text-sm text-danger" role="alert">{t(errors.password)}</p>}
                     </div>
 
                     <div>
-                        <Label htmlFor="reset-password-confirmation" className="text-sm font-medium text-slate-800">Confirm new password</Label>
-                        <Input
-                            id="reset-password-confirmation"
-                            type="password"
-                            autoComplete="new-password"
-                            required
-                            minLength={8}
-                            value={data.password_confirmation}
-                            onChange={(event) => setData('password_confirmation', event.target.value)}
-                            aria-invalid={Boolean(errors.password_confirmation)}
-                            aria-describedby={errors.password_confirmation ? 'reset-password-confirmation-error' : undefined}
-                            className="mt-2"
-                        />
-                        {errors.password_confirmation && <p id="reset-password-confirmation-error" className="mt-2 text-sm text-red-700" role="alert">{errors.password_confirmation}</p>}
+                        <Label htmlFor="reset-password-confirmation" className="text-sm font-medium text-ink">{t('Confirm new password')}</Label>
+                        <div className="relative mt-2">
+                            <Input
+                                id="reset-password-confirmation"
+                                type={showPasswordConfirmation ? 'text' : 'password'}
+                                autoComplete="new-password"
+                                required
+                                minLength={8}
+                                value={data.password_confirmation}
+                                onChange={(event) => setData('password_confirmation', event.target.value)}
+                                aria-invalid={Boolean(errors.password_confirmation)}
+                                aria-describedby={errors.password_confirmation ? 'reset-password-confirmation-error' : undefined}
+                                className="pr-12"
+                            />
+                            <PasswordVisibilityToggle
+                                visible={showPasswordConfirmation}
+                                label={t('password confirmation')}
+                                onToggle={() => setShowPasswordConfirmation((visible) => !visible)}
+                                className="absolute right-1 top-1/2 size-10 -translate-y-1/2"
+                            />
+                        </div>
+                        {errors.password_confirmation && <p id="reset-password-confirmation-error" className="mt-2 text-sm text-danger" role="alert">{t(errors.password_confirmation)}</p>}
                     </div>
 
                     <Button type="submit" size="lg" className="w-full" disabled={processing}>
-                        {processing ? 'Updating password...' : 'Reset password'}
+                        {processing ? t('Updating password...') : t('Reset password')}
                     </Button>
                 </form>
 
-                <p className="mt-6 text-center text-sm text-slate-600">
+                <p className="mt-6 text-center text-sm text-muted-text">
                     <Link
                         href="/login"
-                        className="rounded-sm font-semibold text-blue-800 no-underline hover:text-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
+                        className="rounded-sm font-semibold text-primary no-underline hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                        Return to Login
+                        {t('Return to Login')}
                     </Link>
                 </p>
             </section>

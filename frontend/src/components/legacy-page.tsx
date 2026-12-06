@@ -3,6 +3,12 @@
 import dynamic from 'next/dynamic';
 import { InertiaPageProvider, type InertiaPageData } from '@next/lib/inertia-compat';
 import type { ComponentType } from 'react';
+import { useLocale } from '@/components/LocaleContext';
+
+function PageLoading({ message }: { message: string }) {
+    const { t } = useLocale();
+    return <p className="p-6 text-sm text-muted-text">{t(message)}</p>;
+}
 
 const pages: Record<string, ComponentType<Record<string, unknown>>> = {
     Landing: dynamic(() => import('../../../app/resources/js/Pages/Landing')),
@@ -13,29 +19,38 @@ const pages: Record<string, ComponentType<Record<string, unknown>>> = {
     'Auth/ResetPassword': dynamic(() => import('../../../app/resources/js/Pages/Auth/ResetPassword')),
     'Admin/Dashboard': dynamic(() => import('../../../app/resources/js/Pages/Admin/Dashboard')),
     'Admin/Courses/Index': dynamic(() => import('../../../app/resources/js/Pages/Admin/Courses/Index')),
-    'Admin/Templates/Index': dynamic(() => import('../../../app/resources/js/Pages/Admin/Templates/Index')),
-    'Admin/Templates/Edit': dynamic(() => import('../../../app/resources/js/Pages/Admin/Templates/Edit')),
+    'Admin/Templates/Index': dynamic(() => import('../../../app/resources/js/Pages/Admin/Templates/Index'), {
+        loading: () => <PageLoading message="Loading templates…" />,
+    }),
+    'Admin/Templates/Create': dynamic(() => import('../../../app/resources/js/Pages/Admin/Templates/Create'), {
+        loading: () => <PageLoading message="Preparing template canvas…" />,
+    }),
+    'Admin/Templates/Edit': dynamic(() => import('../../../app/resources/js/Pages/Admin/Templates/Edit'), {
+        loading: () => <PageLoading message="Loading template editor…" />,
+    }),
     'Admin/Papers/Index': dynamic(() => import('../../../app/resources/js/Pages/Admin/Papers/Index'), {
         ssr: false,
-        loading: () => <p className="p-6 text-sm text-slate-600">Loading paper editor…</p>,
+        loading: () => <PageLoading message="Loading paper editor…" />,
     }),
-    'Admin/Papers/Show': dynamic(() => import('../../../app/resources/js/Pages/Admin/Papers/Show')),
     'Lecturer/Questions/Index': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/Questions/Index')),
     'Lecturer/Questions/Create': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/Questions/Create'), {
         ssr: false,
-        loading: () => <p className="p-6 text-sm text-slate-600">Loading question editor…</p>,
+        loading: () => <PageLoading message="Loading question editor…" />,
     }),
     'Lecturer/Examinations/Create': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/Examinations/Create'), {
         ssr: false,
-        loading: () => <p className="p-6 text-sm text-slate-600">Loading examination builder…</p>,
+        loading: () => <PageLoading message="Loading examination builder…" />,
     }),
     'Lecturer/Questions/Show': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/Questions/Show')),
+    'Lecturer/Dashboard': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/Dashboard')),
     'Lecturer/ExamPapers/Index': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/ExamPapers/Index')),
     'Lecturer/ExamPapers/Edit': dynamic(() => import('../../../app/resources/js/Pages/Lecturer/ExamPapers/Edit'), {
         ssr: false,
-        loading: () => <p className="p-6 text-sm text-slate-600">Loading exam paper builder…</p>,
+        loading: () => <PageLoading message="Loading exam paper builder…" />,
     }),
-    'Moderator/Dashboard': dynamic(() => import('@next/components/moderator-page')),
+    'Moderator/ReviewQueue': dynamic(() => import('../../../app/resources/js/Pages/Moderator/ReviewQueue')),
+    'Moderator/PaperReviewQueue': dynamic(() => import('../../../app/resources/js/Pages/Moderator/PaperReviewQueue')),
+    'Moderator/Assignments': dynamic(() => import('../../../app/resources/js/Pages/Moderator/Assignments')),
 };
 
 export function LegacyPage({ page }: { page: InertiaPageData }) {

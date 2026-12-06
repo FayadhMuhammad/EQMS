@@ -2,8 +2,10 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { EqmsMark } from '@/components/EqmsMark';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useLocale } from '@/components/LocaleContext';
 
 interface ForgotPasswordProps {
     [key: string]: unknown;
@@ -15,6 +17,7 @@ interface ForgotPasswordProps {
 export default function ForgotPassword() {
     const { flash } = usePage<ForgotPasswordProps>().props;
     const { data, setData, post, processing, errors } = useForm({ username: '', email: '' });
+    const { t } = useLocale();
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -22,30 +25,36 @@ export default function ForgotPassword() {
     };
 
     return (
-        <main className="flex flex-1 items-center justify-center bg-slate-100 px-4 py-6 text-slate-900 sm:px-6 sm:py-8">
-            <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
-                <Link href="/login" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
-                    <span className="flex size-10 items-center justify-center rounded-lg bg-blue-950 text-sm font-bold text-white">EQ</span>
-                    <span className="text-sm font-bold tracking-[0.16em] text-slate-950">EQMS</span>
+        <main className="auth-page relative isolate flex flex-1 flex-col items-center justify-center gap-3 overflow-hidden     px-4 py-6 text-ink sm:px-6 sm:py-8">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="absolute -left-24 -top-32 size-80 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute -right-24 top-1/4 size-96 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute -bottom-40 left-1/3 size-96 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute inset-0  bg-[size:28px_28px] opacity-40" />
+            </div>
+            <section className="relative z-10 flex min-h-[28rem] w-full max-w-md flex-col rounded-3xl border border-border bg-surface/90 p-6 shadow-[var(--surface-shadow)] backdrop-blur-xl sm:p-8">
+                <Link href="/login" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <span className="flex size-10 items-center justify-center text-navy"><EqmsMark className="size-9" /></span>
+                    <span className="text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>
                 </Link>
 
                 <header className="mt-6">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-800">Account recovery</p>
-                    <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Forgot password?</h1>
-                    <p className="mt-2 text-sm leading-5 text-slate-600">
-                        Enter your EQMS username and email to receive reset instructions.
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t('Account recovery')}</p>
+                    <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy">{t('Forgot password?')}</h1>
+                    <p className="mt-2 text-sm leading-5 text-muted-text">
+                        {t('Enter your EQMS username and email to receive reset instructions.')}
                     </p>
                 </header>
 
                 {flash?.status && (
-                    <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-5 text-blue-950" role="status" aria-live="polite">
-                        {flash.status}
+                    <div className="mt-6 rounded-lg border border-border bg-primary-tint px-4 py-3 text-sm leading-5 text-navy" role="status" aria-live="polite">
+                        {t(flash.status)}
                     </div>
                 )}
 
                 <form onSubmit={submit} className="mt-6 space-y-5">
                     <div>
-                        <Label htmlFor="recovery-username" className="text-sm font-medium text-slate-800">Username</Label>
+                        <Label htmlFor="recovery-username" className="text-sm font-medium text-ink">{t('Username')}</Label>
                         <Input
                             id="recovery-username"
                             type="text"
@@ -56,13 +65,13 @@ export default function ForgotPassword() {
                             onChange={(event) => setData('username', event.target.value)}
                             aria-invalid={Boolean(errors.username)}
                             aria-describedby={errors.username ? 'recovery-username-error' : undefined}
-                            placeholder="Your EQMS username"
+                            placeholder={t('Your EQMS username')}
                             className="mt-2"
                         />
-                        {errors.username && <p id="recovery-username-error" className="mt-2 text-sm text-red-700" role="alert">{errors.username}</p>}
+                        {errors.username && <p id="recovery-username-error" className="mt-2 text-sm text-danger" role="alert">{t(errors.username)}</p>}
                     </div>
                     <div>
-                        <Label htmlFor="recovery-email" className="text-sm font-medium text-slate-800">Email address</Label>
+                        <Label htmlFor="recovery-email" className="text-sm font-medium text-ink">{t('Email address')}</Label>
                         <Input
                             id="recovery-email"
                             type="email"
@@ -72,27 +81,27 @@ export default function ForgotPassword() {
                             onChange={(event) => setData('email', event.target.value)}
                             aria-invalid={Boolean(errors.email)}
                             aria-describedby={errors.email ? 'recovery-email-error' : undefined}
-                            placeholder="name@example.edu"
+                            placeholder={t('name@example.edu')}
                             className="mt-2"
                         />
-                        {errors.email && <p id="recovery-email-error" className="mt-2 text-sm text-red-700" role="alert">{errors.email}</p>}
+                        {errors.email && <p id="recovery-email-error" className="mt-2 text-sm text-danger" role="alert">{t(errors.email)}</p>}
                     </div>
 
                     <Button type="submit" size="lg" className="w-full" disabled={processing}>
-                        {processing ? 'Sending...' : 'Send Reset Link'}
+                        {processing ? t('Sending...') : t('Send Reset Link')}
                     </Button>
                 </form>
 
-                <p className="mt-5 text-center text-sm text-slate-600">
-                    Remembered your password?{' '}
-                    <Link
-                        href="/login"
-                        className="rounded-sm font-semibold text-blue-800 no-underline hover:text-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700"
-                    >
-                        Return to Login
-                    </Link>
-                </p>
             </section>
+            <Link
+                href="/login"
+                className="relative z-10 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-text transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4">
+                    <path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {t('Back to login')}
+            </Link>
         </main>
     );
 }

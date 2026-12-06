@@ -54,4 +54,15 @@ class HtmlToLatexServiceTest extends TestCase
 
         $this->assertSame('Answer \\textbf{A} Question', $latex);
     }
+
+    public function test_it_converts_selected_font_families_to_supported_latex_fonts(): void
+    {
+        $latex = app(HtmlToLatexService::class)->convert(
+            '<p><span style="font-family: serif">Serif</span> '
+            .'<span style="font-family: sans-serif">Sans</span> '
+            .'<span style="font-family: monospace">Code</span></p>',
+        );
+
+        $this->assertSame('\\textrm{Serif} \\textsf{Sans} \\texttt{Code}', $latex);
+    }
 }

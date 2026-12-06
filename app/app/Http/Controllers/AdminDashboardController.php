@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\TemplateDefinition;
 use App\Models\TemplateVersion;
+use App\Models\User;
+use App\Services\TemplateLayoutSettings;
 use App\Services\TemplateService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -14,32 +16,22 @@ use Inertia\Response;
 
 class AdminDashboardController extends Controller
 {
-    public function __invoke(TemplateService $templateService): Response
+    public function __invoke(TemplateService $templateService, TemplateLayoutSettings $layoutSettings): Response
     {
-        $definition = TemplateDefinition::query()
-            ->where('code', 'UUM-EXAM')
-            ->with('versions.creator')
-            ->first();
+        $currentVersion = $templateService->getCurrentVersion();
+        $definition = $currentVersion?->templateDefinition()->with('versions.creator')->first();
         $versions = $definition?->versions
             ->sortByDesc('version_number')
             ->values() ?? collect();
-        $currentVersion = $definition
-            ? $templateService->getActiveVersion($definition)
-            : null;
 
-        $latestArtifacts = DB::table('render_requests as rr')
-            ->join('generated_artifacts as ga', 'ga.render_request_id', '=', 'rr.id')
-            ->where('rr.status', 'completed')
-            ->select('rr.template_version_id')
-            ->selectRaw('MAX(ga.id) as artifact_id')
-            ->groupBy('rr.template_version_id');
-        $previewUrls = DB::table('template_versions as tv')
-            ->joinSub($latestArtifacts, 'latest_artifact', 'latest_artifact.template_version_id', '=', 'tv.id')
-            ->pluck('latest_artifact.artifact_id', 'tv.id')
-            ->map(fn (int $artifactId): string => route('admin.papers.artifacts.download', [
-                'artifact' => $artifactId,
-                'inline' => 1,
-            ]));
+        $previewUrls = $definition
+            ? $versions->mapWithKeys(fn (TemplateVersion $version): array => [
+                $version->id => route('admin.templates.versions.preview', [
+                    'template' => $definition->id,
+                    'version' => $version->id,
+                ]),
+            ])
+            : collect();
 
         $accessibleQuestions = DB::table('questions as q')
             ->join('question_revisions as qr', 'qr.id', '=', 'q.current_revision_id')
@@ -52,20 +44,44 @@ class AdminDashboardController extends Controller
                 ->whereColumn('ra.user_id', 'q.author_id')
                 ->where('r.name', 'lecturer'));
 
-        $settings = collect($currentVersion?->layout_settings_json ?? [])
-            ->filter(fn (mixed $value): bool => is_scalar($value) || $value === null)
-            ->map(fn (mixed $value, string $key): array => [
-                'label' => Str::headline($key),
-                'value' => is_bool($value) ? ($value ? 'Yes' : 'No') : (string) ($value ?? ''),
-            ])
-            ->values();
+        $savedSettings = is_array($currentVersion?->layout_settings_json)
+            ? $currentVersion->layout_settings_json
+            : [];
+        $normalizedSettings = $layoutSettings->normalize($savedSettings);
+        $margins = $normalizedSettings['page']['margins'];
+        $settings = collect([
+            [
+                'label' => 'Font',
+                'value' => Str::headline($normalizedSettings['page']['font']).', '.$normalizedSettings['page']['fontSize'].' pt',
+            ],
+            [
+                'label' => 'Margins',
+                'value' => 'Top '.$margins['top'].', right '.$margins['right'].', bottom '.$margins['bottom'].', left '.$margins['left'].' cm',
+            ],
+            [
+                'label' => 'Line spacing',
+                'value' => (string) $normalizedSettings['page']['lineSpacing'],
+            ],
+            [
+                'label' => 'Answer space per mark',
+                'value' => $normalizedSettings['page']['answerSpacePerMark'].' cm',
+            ],
+        ]);
         $trendStart = Carbon::today()->subDays(6);
-        $generatedByDay = DB::table('generated_artifacts as ga')
-            ->join('render_requests as rr', 'rr.id', '=', 'ga.render_request_id')
-            ->join('examination_revisions as er', 'er.id', '=', 'rr.examination_revision_id')
+        $generatedLecturerPapers = DB::table('examinations as e')
+            ->join('users as u', 'u.id', '=', 'e.creator_id')
+            ->join('role_assignments as ra', 'ra.user_id', '=', 'u.id')
+            ->join('roles as r', 'r.id', '=', 'ra.role_id')
+            ->join('examination_revisions as er', 'er.examination_id', '=', 'e.id')
+            ->join('render_requests as rr', 'rr.examination_revision_id', '=', 'er.id')
+            ->join('generated_artifacts as ga', 'ga.render_request_id', '=', 'rr.id')
+            ->where('r.name', 'lecturer')
             ->where('rr.status', 'completed')
+            ->where('rr.request_type', 'final_pdf')
+            ->whereNotNull('rr.template_version_id');
+        $generatedByDay = (clone $generatedLecturerPapers)
             ->whereDate('ga.created_at', '>=', $trendStart)
-            ->selectRaw('DATE(ga.created_at) as day, COUNT(DISTINCT er.examination_id) as total')
+            ->selectRaw('DATE(ga.created_at) as day, COUNT(DISTINCT e.id) as total')
             ->groupBy('day')
             ->pluck('total', 'day');
         $generatedTrend = collect(range(0, 6))->map(function (int $offset) use ($trendStart, $generatedByDay): array {
@@ -77,10 +93,10 @@ class AdminDashboardController extends Controller
                 'value' => (int) ($generatedByDay->get($day->toDateString()) ?? 0),
             ];
         })->all();
-        $paperStatuses = DB::table('examinations')
-            ->select('status')
-            ->selectRaw('COUNT(*) as total')
-            ->groupBy('status')
+        $paperStatuses = (clone $generatedLecturerPapers)
+            ->select('e.status')
+            ->selectRaw('COUNT(DISTINCT e.id) as total')
+            ->groupBy('e.status')
             ->orderByDesc('total')
             ->get()
             ->map(fn (object $row): array => [
@@ -100,7 +116,20 @@ class AdminDashboardController extends Controller
                 'value' => (int) $row->total,
             ])->all();
 
+        $pendingModerators = User::query()
+            ->where('status', 'pending_activation')
+            ->whereHas('roles', fn ($query) => $query->where('name', 'moderator'))
+            ->orderBy('created_at')
+            ->get(['id', 'name', 'email', 'created_at'])
+            ->map(fn (User $user): array => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'registeredAt' => $user->created_at?->toISOString(),
+            ]);
+
         return Inertia::render('Admin/Dashboard', [
+            'pendingModerators' => $pendingModerators,
             'summary' => [
                 'templates' => TemplateDefinition::query()->count(),
                 'courses' => DB::table('courses')->count(),
@@ -108,17 +137,10 @@ class AdminDashboardController extends Controller
                 'clos' => DB::table('clos')->count(),
                 'questions' => (clone $accessibleQuestions)->distinct('q.id')->count('q.id'),
                 'lecturers' => (clone $accessibleQuestions)->distinct('q.author_id')->count('q.author_id'),
-                'papersGenerated' => DB::table('examinations as e')
-                    ->join('examination_revisions as er', 'er.examination_id', '=', 'e.id')
-                    ->join('render_requests as rr', 'rr.examination_revision_id', '=', 'er.id')
-                    ->join('generated_artifacts as ga', 'ga.render_request_id', '=', 'rr.id')
-                    ->where('rr.status', 'completed')
+                'papersGenerated' => (clone $generatedLecturerPapers)
                     ->distinct('e.id')
                     ->count('e.id'),
-                'lastGeneratedAt' => DB::table('generated_artifacts as ga')
-                    ->join('render_requests as rr', 'rr.id', '=', 'ga.render_request_id')
-                    ->where('rr.status', 'completed')
-                    ->max('ga.created_at'),
+                'lastGeneratedAt' => (clone $generatedLecturerPapers)->max('ga.created_at'),
             ],
             'analytics' => [
                 'generatedTrend' => $generatedTrend,
@@ -129,9 +151,7 @@ class AdminDashboardController extends Controller
                 'id' => $definition->id,
                 'name' => $definition->name,
                 'version' => $currentVersion?->version_number,
-                'status' => $currentVersion
-                    ? ($currentVersion->is_approved ? 'Approved' : 'Unapproved')
-                    : null,
+                'status' => $currentVersion ? 'Current' : null,
                 'updatedAt' => $currentVersion?->created_at?->toDateString(),
                 'editor' => $currentVersion?->creator?->name,
                 'settings' => $settings,
@@ -141,7 +161,6 @@ class AdminDashboardController extends Controller
                 'versions' => $versions->map(fn (TemplateVersion $version): array => [
                     'id' => $version->id,
                     'number' => $version->version_number,
-                    'status' => $version->is_approved ? 'Approved' : 'Unapproved',
                     'updatedAt' => $version->created_at?->toDateString(),
                     'editor' => $version->creator?->name,
                     'isCurrent' => $version->id === $currentVersion?->id,

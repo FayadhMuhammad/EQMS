@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -66,7 +67,6 @@ class AuthController extends Controller
             'username' => ['required_without:email', 'string'],
             'email' => ['required_without:username', 'string'],
             'password' => ['required', 'string'],
-            'role' => ['nullable', 'string', 'in:admin,lecturer'],
             'remember' => ['nullable', 'boolean'],
         ]);
 
@@ -97,16 +97,6 @@ class AuthController extends Controller
             ]);
         }
 
-        $requestedRole = $request->input('role');
-
-        if ($requestedRole && ! $user->hasRole($requestedRole)) {
-            RateLimiter::hit($throttleKey);
-
-            throw ValidationException::withMessages([
-                'username' => 'The provided credentials do not match our records.',
-            ]);
-        }
-
         if (! $user->isActive()) {
             RateLimiter::hit($throttleKey);
 
@@ -121,7 +111,7 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->route($this->landingRoute($user, $requestedRole));
+        return redirect()->route($this->landingRoute($user));
     }
 
     /**
@@ -248,20 +238,26 @@ class AuthController extends Controller
     }
 
     /**
-     * Handle a lecturer self-registration request.
+     * Handle a Lecturer or Moderator self-registration request.
      */
     public function register(Request $request): RedirectResponse
     {
-        if ($request->filled('role') && strtolower((string) $request->input('role')) !== 'lecturer') {
-            throw ValidationException::withMessages([
-                'role' => 'Public self-registration is restricted to Lecturers only. Admin and Moderator accounts cannot be self-registered.',
-            ]);
-        }
-
         $validated = $request->validate([
-            'username' => ['required', 'string', 'min:3', 'max:255', 'unique:users,name'],
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:255',
+                function ($attribute, $value, $fail): void {
+                    $username = Str::lower(trim((string) $value));
+                    if (User::query()->whereRaw('LOWER(name) = ?', [$username])->exists()) {
+                        $fail(__('validation.unique', ['attribute' => 'username']));
+                    }
+                },
+            ],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role' => ['required', 'string', 'in:lecturer,moderator'],
         ]);
 
         DB::transaction(function () use ($validated): void {
@@ -272,17 +268,17 @@ class AuthController extends Controller
                 'status' => 'active',
             ]);
 
-            $lecturerRole = Role::firstOrCreate(
-                ['name' => 'lecturer'],
+            $role = Role::firstOrCreate(
+                ['name' => $validated['role']],
                 [
-                    'display_name' => 'Lecturer',
-                    'description' => 'Course lecturer',
-                ]
+                    'display_name' => ucfirst($validated['role']),
+                    'description' => $validated['role'] === 'moderator' ? 'Question moderator' : 'Course lecturer',
+                ],
             );
 
             RoleAssignment::create([
                 'user_id' => $user->id,
-                'role_id' => $lecturerRole->id,
+                'role_id' => $role->id,
             ]);
 
             PersonalSetting::create([
@@ -292,7 +288,7 @@ class AuthController extends Controller
 
         return redirect()->route('login')->with(
             'status',
-            'Lecturer account created successfully. You may now sign in.'
+            ucfirst($validated['role']).' account created successfully. You may now sign in.'
         );
     }
 
@@ -303,12 +299,20 @@ class AuthController extends Controller
 
     public function redirectToGoogleRegistration(Request $request): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
     {
-        return $this->startGoogleAuthentication($request, 'register');
+        $validated = $request->validate([
+            'role' => ['required', Rule::in(['lecturer', 'moderator'])],
+        ]);
+
+        return $this->startGoogleAuthentication($request, 'register', $validated['role']);
     }
 
     public function handleGoogleCallback(Request $request): RedirectResponse
     {
         $intent = $request->session()->pull('google_auth_intent', 'login');
+        $registrationRole = $request->session()->pull('google_auth_role', 'lecturer');
+        if (! in_array($registrationRole, ['lecturer', 'moderator'], true)) {
+            $registrationRole = 'lecturer';
+        }
         $fallbackRoute = $intent === 'register' ? 'register' : 'login';
 
         if ($request->query('error')) {
@@ -333,7 +337,7 @@ class AuthController extends Controller
             );
         }
 
-        [$user, $created] = DB::transaction(function () use ($googleId, $email, $googleUser): array {
+        [$user, $created] = DB::transaction(function () use ($googleId, $email, $googleUser, $intent, $registrationRole): array {
             $user = User::query()->where('google_id', $googleId)->first();
 
             if (! $user) {
@@ -353,6 +357,10 @@ class AuthController extends Controller
                         'email_verified_at' => $user->email_verified_at ?? now(),
                     ])->save();
                 } else {
+                    if ($intent !== 'register') {
+                        return [null, false];
+                    }
+
                     $name = trim((string) $googleUser->getName());
                     $name = $name !== '' ? $name : Str::before($email, '@');
 
@@ -365,17 +373,17 @@ class AuthController extends Controller
                     ]);
                     $user->forceFill(['email_verified_at' => now()])->save();
 
-                    $lecturerRole = Role::firstOrCreate(
-                        ['name' => 'lecturer'],
+                    $role = Role::firstOrCreate(
+                        ['name' => $registrationRole],
                         [
-                            'display_name' => 'Lecturer',
-                            'description' => 'Course lecturer',
+                            'display_name' => ucfirst($registrationRole),
+                            'description' => $registrationRole === 'moderator' ? 'Question moderator' : 'Course lecturer',
                         ]
                     );
 
                     RoleAssignment::create([
                         'user_id' => $user->id,
-                        'role_id' => $lecturerRole->id,
+                        'role_id' => $role->id,
                     ]);
 
                     PersonalSetting::create(['user_id' => $user->id]);
@@ -405,7 +413,9 @@ class AuthController extends Controller
         if (! $user) {
             return redirect()->route($fallbackRoute)->with(
                 'error',
-                'This Google account cannot be linked to an existing account. Contact an administrator for assistance.'
+                $intent === 'register'
+                    ? 'This Google account cannot be linked to an existing account. Contact an administrator for assistance.'
+                    : 'No active EQMS account is linked to this Google account. Please register first or contact an administrator.'
             );
         }
 
@@ -422,7 +432,7 @@ class AuthController extends Controller
         $response = redirect()->route($this->landingRoute($user));
 
         if ($created) {
-            $response->with('status', 'Your Google account was registered as a Lecturer.');
+            $response->with('status', 'Your Google account was registered as a '.ucfirst($registrationRole).'.');
         }
 
         return $response;
@@ -439,26 +449,23 @@ class AuthController extends Controller
             ->header('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
     }
 
-    private function landingRoute(User $user, ?string $requestedRole = null): string
+    private function landingRoute(User $user): string
     {
-        if ($requestedRole === 'admin') {
-            return 'admin.dashboard';
-        }
-
-        if ($requestedRole === 'lecturer') {
-            return 'lecturer.questions.index';
-        }
-
         if ($user->isAdmin()) {
             return 'admin.dashboard';
         }
 
-        return $user->isLecturer() ? 'lecturer.questions.index' : 'welcome';
+        if ($user->isModerator()) {
+            return 'moderator.assignments.index';
+        }
+
+        return $user->isLecturer() ? 'lecturer.dashboard' : 'welcome';
     }
 
     private function startGoogleAuthentication(
         Request $request,
-        string $intent
+        string $intent,
+        ?string $registrationRole = null
     ): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse {
         if (! config('services.google.client_id') || ! config('services.google.client_secret')) {
             return redirect()->route($intent === 'register' ? 'register' : 'login')->with(
@@ -468,6 +475,9 @@ class AuthController extends Controller
         }
 
         $request->session()->put('google_auth_intent', $intent);
+        if ($intent === 'register' && $registrationRole !== null) {
+            $request->session()->put('google_auth_role', $registrationRole);
+        }
 
         return Socialite::driver('google')
             ->scopes(['openid', 'email', 'profile'])

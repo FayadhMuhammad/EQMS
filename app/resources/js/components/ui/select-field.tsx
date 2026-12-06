@@ -18,7 +18,7 @@ function SelectField({
             <select
                 {...props}
                 className={cn(
-                    'h-10 w-full appearance-none rounded-lg border border-input bg-white px-3 pr-10 font-sans text-sm text-foreground outline-none transition-[background-color,border-color,box-shadow] hover:border-slate-400 focus-visible:border-ring focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-70',
+                    'h-10 w-full appearance-none rounded-lg border border-input bg-surface px-3 pr-10 font-sans text-sm text-foreground outline-none transition-[background-color,border-color,box-shadow] hover:border-input-border focus-visible:border-ring focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/15 disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-70',
                     className,
                 )}
             >

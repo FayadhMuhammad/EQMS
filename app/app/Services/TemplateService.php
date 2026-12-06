@@ -23,6 +23,13 @@ class TemplateService
         }
 
         return DB::transaction(function () use ($definitionData, $initialVersionData) {
+            TemplateDefinition::query()->orderBy('id')->lockForUpdate()->get();
+            $makeCurrent = (bool) ($initialVersionData['is_approved'] ?? false)
+                || ! TemplateVersion::query()->where('is_approved', true)->exists();
+            if ($makeCurrent) {
+                TemplateVersion::query()->update(['is_approved' => false]);
+            }
+
             $definition = TemplateDefinition::create([
                 'code' => $definitionData['code'],
                 'name' => $definitionData['name'],
@@ -37,11 +44,75 @@ class TemplateService
                 'version_number' => 1,
                 'layout_settings_json' => $initialVersionData['layout_settings_json'],
                 'created_by' => $initialVersionData['created_by'] ?? $definition->created_by,
-                'is_approved' => $initialVersionData['is_approved'] ?? false,
+                'is_approved' => $makeCurrent,
+                'is_draft' => ! $makeCurrent,
                 'created_at' => now(),
             ]);
 
             return $definition->fresh(['versions', 'creator']);
+        });
+    }
+
+    public function saveDraftVersion(
+        TemplateDefinition $definition,
+        array $layoutSettings,
+        int $createdBy,
+        bool $activate = false,
+        ?int $basedOnVersionId = null,
+    ): TemplateVersion {
+        return DB::transaction(function () use ($definition, $layoutSettings, $createdBy, $activate, $basedOnVersionId): TemplateVersion {
+            TemplateDefinition::query()->orderBy('id')->lockForUpdate()->get();
+            $lockedDefinition = TemplateDefinition::query()->whereKey($definition->id)->firstOrFail();
+            $basedOnVersion = $basedOnVersionId === null
+                ? null
+                : $lockedDefinition->versions()->whereKey($basedOnVersionId)->lockForUpdate()->firstOrFail();
+            $draft = $lockedDefinition->versions()
+                ->where('is_draft', true)
+                ->orderByDesc('version_number')
+                ->lockForUpdate()
+                ->first();
+            $latestVersion = $lockedDefinition->versions()
+                ->orderByDesc('version_number')
+                ->lockForUpdate()
+                ->first();
+
+            if (
+                $draft !== null
+                && $latestVersion?->is($draft)
+                && ! $draft->examinationRevisions()->exists()
+                && ! $draft->renderRequests()->exists()
+                && ($basedOnVersion === null || $basedOnVersion->is($draft))
+            ) {
+                $draft->forceFill([
+                    'layout_settings_json' => $layoutSettings,
+                    'created_by' => $createdBy,
+                    'created_at' => now(),
+                ])->save();
+            } else {
+                $lockedDefinition->versions()
+                    ->where('is_draft', true)
+                    ->update(['is_draft' => false]);
+                $nextVersionNumber = ($lockedDefinition->versions()->max('version_number') ?? 0) + 1;
+                $draft = TemplateVersion::create([
+                    'template_definition_id' => $lockedDefinition->id,
+                    'version_number' => $nextVersionNumber,
+                    'layout_settings_json' => $layoutSettings,
+                    'created_by' => $createdBy,
+                    'is_approved' => false,
+                    'is_draft' => true,
+                    'created_at' => now(),
+                ]);
+            }
+
+            if ($activate) {
+                TemplateVersion::query()->where('is_approved', true)->update(['is_approved' => false]);
+                $draft->forceFill([
+                    'is_approved' => true,
+                    'is_draft' => false,
+                ])->save();
+            }
+
+            return $draft->fresh();
         });
     }
 
@@ -54,27 +125,58 @@ class TemplateService
         int $createdBy,
         bool $isApproved = false
     ): TemplateVersion {
-        $nextVersionNumber = ($definition->versions()->max('version_number') ?? 0) + 1;
+        return DB::transaction(function () use ($definition, $layoutSettings, $createdBy, $isApproved): TemplateVersion {
+            TemplateDefinition::query()->orderBy('id')->lockForUpdate()->get();
+            $nextVersionNumber = ($definition->versions()->max('version_number') ?? 0) + 1;
+            if ($isApproved) {
+                TemplateVersion::query()->update(['is_approved' => false]);
+            }
 
-        return TemplateVersion::create([
-            'template_definition_id' => $definition->id,
-            'version_number' => $nextVersionNumber,
-            'layout_settings_json' => $layoutSettings,
-            'created_by' => $createdBy,
-            'is_approved' => $isApproved,
-            'created_at' => now(),
-        ]);
+            return TemplateVersion::create([
+                'template_definition_id' => $definition->id,
+                'version_number' => $nextVersionNumber,
+                'layout_settings_json' => $layoutSettings,
+                'created_by' => $createdBy,
+                'is_approved' => $isApproved,
+                'created_at' => now(),
+            ]);
+        });
     }
 
     /**
-     * Retrieve the active or latest approved version of a template definition.
+     * Retrieve the current version of a template definition.
      */
     public function getActiveVersion(TemplateDefinition $definition): ?TemplateVersion
     {
         return $definition->versions()
             ->where('is_approved', true)
             ->orderByDesc('version_number')
-            ->first() ?? $definition->versions()->orderByDesc('version_number')->first();
+            ->first();
+    }
+
+    public function getMostUsedVersion(TemplateDefinition $definition): ?TemplateVersion
+    {
+        $version = $definition->versions()
+            ->withCount(['renderRequests as completed_pdf_count' => fn ($query) => $query
+                ->where('request_type', 'final_pdf')
+                ->where('status', 'completed')
+                ->whereHas('artifacts')])
+            ->orderByDesc('completed_pdf_count')
+            ->orderByDesc('is_approved')
+            ->orderByDesc('version_number')
+            ->first();
+
+        return (int) ($version?->completed_pdf_count ?? 0) > 0
+            ? $version
+            : $this->getActiveVersion($definition);
+    }
+
+    public function getCurrentVersion(): ?TemplateVersion
+    {
+        return TemplateVersion::query()
+            ->where('is_approved', true)
+            ->orderByDesc('id')
+            ->first();
     }
 
     /**
@@ -93,6 +195,40 @@ class TemplateService
             'paper' => $paper,
             'sections' => $sections,
             'logoFilename' => $logoFilename,
+        ];
+    }
+
+    public function mapCanvasPreviewInput(array $settings, array $images): array
+    {
+        $questions = [];
+        for ($number = 1; $number <= 6; $number++) {
+            $questions[] = [
+                'stem_html' => "Sample question {$number}. Explain your answer.",
+                'marks' => 5,
+            ];
+        }
+
+        return [
+            'mode' => 'paper',
+            'settings' => $settings,
+            'paper' => [
+                'course_code' => 'ABC 123',
+                'course_name' => 'Sample Course',
+                'exam_type' => 'FINAL EXAMINATION',
+                'semester_name' => 'FIRST SEMESTER',
+                'session' => '2025/2026',
+                'exam_date' => '1 JANUARY 2026',
+                'exam_time' => '9:00 AM - 12:00 PM',
+                'venue' => 'EXAMINATION HALL',
+                'title' => 'Sample Examination',
+                'answer_in_space' => true,
+            ],
+            'sections' => [[
+                'title' => 'SECTION A',
+                'instruction' => 'Answer all questions.',
+                'questions' => $questions,
+            ]],
+            'images' => $images,
         ];
     }
 }

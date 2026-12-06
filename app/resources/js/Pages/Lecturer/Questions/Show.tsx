@@ -45,8 +45,8 @@ interface ShowPageProps {
 function Detail({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div>
-            <dt className="text-sm font-medium text-slate-500">{label}</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-900">{children || 'Not provided'}</dd>
+            <dt className="text-sm font-medium text-muted-text">{label}</dt>
+            <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-ink">{children || 'Not provided'}</dd>
         </div>
     );
 }
@@ -56,30 +56,30 @@ export default function Show() {
     const revision = question.revision;
 
     return (
-        <main className="flex-1 bg-slate-100 text-slate-900">
+        <main className="workspace-page flex-1 bg-background text-ink">
             <LecturerNavigation />
             <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-                <Link href="/lecturer/questions" className="text-sm font-medium text-blue-800 hover:text-blue-950">
+                <Link href="/lecturer/questions" className="text-sm font-medium text-primary hover:text-navy">
                     ← Back to Question Bank
                 </Link>
 
                 {flash?.success && (
-                    <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
+                    <div className="mt-5 rounded-lg border border-border bg-success-bg px-4 py-3 text-sm text-success" role="status">
                         {flash.success}
                     </div>
                 )}
 
-                <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                <section className="mt-5 rounded-xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-7">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-800">
+                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
                                 {question.course.code} · {question.course.title}
                             </p>
-                            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Question details</h1>
-                            <p className="mt-2 text-sm text-slate-600">
+                            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy">Question details</h1>
+                            <p className="mt-2 text-sm text-muted-text">
                                 Revision {revision?.number ?? 0} · {question.status.replace(/_/g, ' ')} · Owner: {question.isOwner ? 'You' : question.owner ?? 'Lecturer'}
                             </p>
-                            {!question.isOwner && <p className="mt-1 text-xs font-medium text-slate-500">Available to lecturers in this course · Read only</p>}
+                            {!question.isOwner && <p className="mt-1 text-xs font-medium text-muted-text">Available to lecturers in this course · Read only</p>}
                         </div>
                         {question.canEdit && (
                             <Button asChild>
@@ -89,48 +89,48 @@ export default function Show() {
                     </div>
 
                     {revision ? (
-                        <dl className="mt-7 grid gap-6 border-t border-slate-100 pt-6">
+                        <dl className="mt-7 grid gap-6 border-t border-border pt-6">
                             <Detail label="Question prompt">
                                 <SafeQuestionHtml html={revision.prompt} />
                             </Detail>
                             {revision.options.length > 0 && (
                                 <div>
-                                    <dt className="text-sm font-medium text-slate-500">Answer options</dt>
-                                    <dd className="mt-2 space-y-2 text-sm text-slate-900">
+                                    <dt className="text-sm font-medium text-muted-text">Answer options</dt>
+                                    <dd className="mt-2 space-y-2 text-sm text-ink">
                                         {revision.options.map((option, index) => (
                                             <p key={`${index}-${option.text}`} className="flex items-start gap-2">
                                                 <span className="font-medium">{String.fromCharCode(65 + index)}.</span>
                                                 <SafeQuestionHtml html={option.text} />
-                                                {option.isCorrect && <span className="font-medium text-emerald-800">Correct answer</span>}
+                                                {option.isCorrect && <span className="font-medium text-success">Correct answer</span>}
                                             </p>
                                         ))}
                                     </dd>
                                 </div>
                             )}
                             {!revision.optionsAvailable && revision.questionType?.toLowerCase().includes('multiple') && (
-                                <p className="text-sm text-amber-800" role="status">
+                                <p className="text-sm text-warning" role="status">
                                     Answer options are unavailable because the question options database table has not been installed.
                                 </p>
                             )}
                             {revision.parts.length > 0 && (
                                 <div>
-                                    <dt className="text-sm font-medium text-slate-500">Question parts</dt>
+                                    <dt className="text-sm font-medium text-muted-text">Question parts</dt>
                                     <dd className="mt-2 space-y-3">
                                         {revision.parts.map((part, index) => (
-                                            <div key={`${index}-${part.promptText}`} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-800">
+                                            <div key={`${index}-${part.promptText}`} className="rounded-lg border border-border bg-background p-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-ink">
                                                     <span>({String.fromCharCode(97 + index)})</span>
                                                     <span>{formatMarks(part.marks)} marks</span>
                                                 </div>
-                                                <div className="mt-2 text-sm leading-6 text-slate-900">
+                                                <div className="mt-2 text-sm leading-6 text-ink">
                                                     <SafeQuestionHtml html={part.promptText} />
                                                 </div>
                                                 {part.answerSpaceCm !== null && (
-                                                    <p className="mt-2 text-xs text-slate-600">Answer space: {formatMarks(part.answerSpaceCm)} cm</p>
+                                                    <p className="mt-2 text-xs text-muted-text">Answer space: {formatMarks(part.answerSpaceCm)} cm</p>
                                                 )}
                                                 {question.isOwner && part.suggestedAnswer && (
-                                                    <div className="mt-3 border-t border-slate-200 pt-3">
-                                                        <p className="text-xs font-semibold text-slate-600">Suggested answer</p>
+                                                    <div className="mt-3 border-t border-border pt-3">
+                                                        <p className="text-xs font-semibold text-muted-text">Suggested answer</p>
                                                         <SafeQuestionHtml html={part.suggestedAnswer} />
                                                     </div>
                                                 )}
@@ -153,7 +153,7 @@ export default function Show() {
                             {question.isOwner && <Detail label="Marking scheme">{revision.markingScheme}</Detail>}
                         </dl>
                     ) : (
-                        <p className="mt-7 border-t border-slate-100 pt-6 text-sm text-slate-600">
+                        <p className="mt-7 border-t border-border pt-6 text-sm text-muted-text">
                             This question does not have a current revision.
                         </p>
                     )}

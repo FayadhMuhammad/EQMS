@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\ExaminationRevision;
+use App\Models\Question;
 use App\Models\QuestionRevision;
 use App\Models\ReviewAssignment;
 use App\Models\ReviewCase;
 use App\Models\ReviewDecision;
 use App\Models\StateTransition;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -24,6 +26,27 @@ class ModerationService
             'target_examination_revision_id' => null,
             'status' => 'pending',
         ]);
+    }
+
+    public function submitQuestionForModeration(Question $question, QuestionRevision $revision, int $actorId): void
+    {
+        $hasOpenReview = ReviewCase::query()
+            ->whereIn('status', ['pending', 'in_review'])
+            ->whereHas('targetQuestionRevision', fn (Builder $query) => $query->where('question_id', $question->id))
+            ->exists();
+        abort_unless(! $hasOpenReview, 409, 'This question already has an active moderation request.');
+
+        $previousStatus = $question->status;
+        $this->createQuestionReviewCase($revision);
+        $question->update(['status' => 'pending']);
+        $this->recordStateTransition(
+            'question',
+            (int) $question->id,
+            $previousStatus,
+            'pending',
+            $actorId,
+            'Submitted for moderation',
+        );
     }
 
     /**
@@ -68,25 +91,26 @@ class ModerationService
         int $moderatorId,
         string $decision,
         ?string $feedback = null,
-        bool $isPrivate = false
+        bool $isPrivate = false,
+        array $annotations = [],
     ): ReviewDecision {
         $allowedDecisions = ['approved', 'revision_requested', 'rejected'];
         if (!in_array($decision, $allowedDecisions, true)) {
             throw new InvalidArgumentException("Invalid decision: [{$decision}]. Allowed: " . implode(', ', $allowedDecisions));
         }
 
-        return DB::transaction(function () use ($case, $moderatorId, $decision, $feedback, $isPrivate) {
+        return DB::transaction(function () use ($case, $moderatorId, $decision, $feedback, $isPrivate, $annotations) {
             $reviewDecision = ReviewDecision::create([
                 'review_case_id' => $case->id,
                 'moderator_id' => $moderatorId,
                 'decision' => $decision,
                 'feedback_comments' => $feedback,
+                'annotations' => $annotations ?: null,
                 'is_private_note' => $isPrivate,
                 'created_at' => now(),
             ]);
 
-            $newCaseStatus = ($decision === 'approved') ? 'completed' : 'in_review';
-            $case->update(['status' => $newCaseStatus]);
+            $case->update(['status' => 'completed']);
 
             return $reviewDecision;
         });

@@ -72,8 +72,10 @@ Create the `eqms` database in MariaDB/MySQL before running migrations.
 
 ### 5. Install frontend dependencies
 
+From the `app` directory:
+
 ```bash
-npm install
+npm --prefix ../frontend install
 ```
 
 ### 6. Run database migrations
@@ -86,19 +88,15 @@ Run migrations only after verifying that the configured database is the intended
 
 ### 7. Start the development servers
 
-In one terminal:
+From the `app` directory, start the Laravel backend and Next.js frontend together:
 
 ```bash
-php artisan serve
+composer run dev
 ```
 
-In another terminal, from the `app` directory:
+Laravel serves the backend at `http://127.0.0.1:8000`; Next.js serves the website at `http://127.0.0.1:3000` and proxies browser requests to Laravel. Open the **frontend** URL:
 
-```bash
-npm run dev
-```
-
-Open the local URL displayed by Laravel in your browser.
+`http://127.0.0.1:3000`
 
 ## Project Structure
 
@@ -120,6 +118,10 @@ The exact structure may evolve as development progresses.
 ## Development Status
 
 EQMS is under active development. Features, interfaces, database structures, and workflows may change as development continues.
+
+## Deployment
+
+An initial single-VM deployment guide for Ubuntu 24.04, including Next.js, Laravel/PHP-FPM, MariaDB, Nginx, HTTPS, and PDF generation, is available in [deploy/ubuntu-24.04](./deploy/ubuntu-24.04/README.md).
 
 ## Security
 

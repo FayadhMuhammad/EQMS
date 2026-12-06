@@ -134,7 +134,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'role' => 'lecturer',
         ]);
 
-        $response->assertRedirect('/lecturer/questions');
+        $response->assertRedirect('/lecturer/dashboard');
         $this->assertAuthenticatedAs($user);
     }
 
@@ -174,7 +174,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_lecturer_sign_in_redirects_to_the_question_bank(): void
+    public function test_lecturer_sign_in_redirects_to_the_dashboard(): void
     {
         $lecturerRole = Role::firstOrCreate(['name' => 'lecturer'], ['display_name' => 'Lecturer']);
         $user = User::create([
@@ -190,11 +190,11 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'password' => 'CorrectPassword123!',
         ]);
 
-        $response->assertRedirect('/lecturer/questions');
+        $response->assertRedirect('/lecturer/dashboard');
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_admin_sign_in_redirects_to_the_admin_dashboard_when_admin_role_is_selected(): void
+    public function test_admin_sign_in_redirects_to_the_admin_dashboard_without_a_role_selection(): void
     {
         $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
         $user = User::create([
@@ -208,14 +208,13 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $response = $this->post('/login', [
             'username' => 'adminloginuser',
             'password' => 'CorrectPassword123!',
-            'role' => 'admin',
         ]);
 
         $response->assertRedirect('/admin/dashboard');
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_active_admin_can_visit_public_landing_page_without_redirect(): void
+    public function test_active_admin_is_redirected_to_the_admin_dashboard_from_the_landing_page(): void
     {
         $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
         $user = User::create([
@@ -233,13 +232,10 @@ class AuthenticationAndAuthorizationTest extends TestCase
                 'Accept' => 'application/json',
             ])
             ->get('/')
-            ->assertOk()
-            ->assertJsonPath('component', 'Landing')
-            ->assertJsonPath('props.auth.user.id', $user->id)
-            ->assertJsonPath('props.auth.user.roles.0', 'admin');
+            ->assertRedirect(route('admin.dashboard'));
     }
 
-    public function test_user_cannot_sign_in_by_selecting_a_role_they_do_not_have(): void
+    public function test_login_redirects_by_assigned_role_and_ignores_submitted_role(): void
     {
         $lecturerRole = Role::firstOrCreate(['name' => 'lecturer'], ['display_name' => 'Lecturer']);
         $user = User::create([
@@ -250,18 +246,36 @@ class AuthenticationAndAuthorizationTest extends TestCase
         ]);
         RoleAssignment::create(['user_id' => $user->id, 'role_id' => $lecturerRole->id]);
 
-        $response = $this->from('/login')->post('/login', [
+        $response = $this->post('/login', [
             'username' => 'rolecheckuser',
             'password' => 'CorrectPassword123!',
             'role' => 'admin',
         ]);
 
-        $response->assertRedirect('/login');
-        $response->assertSessionHasErrors('username');
-        $this->assertGuest();
+        $response->assertRedirect('/lecturer/dashboard');
+        $this->assertAuthenticatedAs($user);
     }
 
-    public function test_legacy_lecturer_dashboard_url_redirects_to_the_question_bank(): void
+    public function test_moderator_sign_in_redirects_to_lecturer_assignments_without_a_role_selection(): void
+    {
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $user = User::create([
+            'name' => 'moderatorloginuser',
+            'email' => 'moderator.login@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $user->id, 'role_id' => $moderatorRole->id]);
+
+        $this->post('/login', [
+            'username' => 'moderatorloginuser',
+            'password' => 'CorrectPassword123!',
+        ])
+            ->assertRedirect('/moderator/assignments');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_lecturer_dashboard_displays_and_preserves_question_privacy(): void
     {
         $lecturerRole = Role::firstOrCreate(['name' => 'lecturer'], ['display_name' => 'Lecturer']);
         $user = User::create([
@@ -366,7 +380,10 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $this->actingAs($user)
             ->get('/lecturer/dashboard')
-            ->assertRedirect('/lecturer/questions');
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Lecturer/Dashboard')
+                ->has('assignments', 0));
 
         $this->get('/lecturer/questions')
             ->assertOk()
@@ -526,6 +543,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'email' => 'new.lecturer@example.edu',
             'password' => 'SecurePass123!',
             'password_confirmation' => 'SecurePass123!',
+            'role' => 'lecturer',
         ]);
 
         $response->assertRedirect('/login');
@@ -552,8 +570,29 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'password' => 'SecurePass123!',
         ]);
 
-        $loginResponse->assertRedirect('/lecturer/questions');
+        $loginResponse->assertRedirect('/lecturer/dashboard');
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_registration_rejects_case_insensitive_duplicate_username(): void
+    {
+        User::create([
+            'name' => 'existinglecturer',
+            'email' => 'existing.lecturer@example.edu',
+            'password' => Hash::make('SecurePass123!'),
+            'status' => 'active',
+        ]);
+
+        $this->post('/register', [
+            'username' => 'EXISTINGLECTURER',
+            'email' => 'another.lecturer@example.edu',
+            'password' => 'SecurePass123!',
+            'password_confirmation' => 'SecurePass123!',
+            'role' => 'lecturer',
+        ])
+            ->assertSessionHasErrors('username');
+
+        $this->assertDatabaseMissing('users', ['email' => 'another.lecturer@example.edu']);
     }
 
     public function test_registration_rejects_attempt_to_self_register_as_admin(): void
@@ -570,7 +609,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'hacker@example.edu']);
     }
 
-    public function test_registration_rejects_attempt_to_self_register_as_moderator(): void
+    public function test_moderator_self_registration_creates_an_active_account_eligible_for_immediate_login(): void
     {
         $response = $this->post('/register', [
             'username' => 'hackermod',
@@ -580,8 +619,54 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'role' => 'moderator',
         ]);
 
-        $response->assertSessionHasErrors('role');
-        $this->assertDatabaseMissing('users', ['email' => 'hackermod@example.edu']);
+        $response->assertRedirect('/login')
+            ->assertSessionHas('status', 'Moderator account created successfully. You may now sign in.');
+        $user = User::where('email', 'hackermod@example.edu')->firstOrFail();
+        $this->assertSame('active', $user->status);
+        $this->assertTrue($user->hasRole('moderator'));
+        $this->assertFalse($user->hasRole('lecturer'));
+
+        $this->post('/login', [
+            'username' => 'hackermod',
+            'password' => 'Password123!',
+        ])->assertRedirect('/moderator/assignments');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_admin_can_activate_a_pending_moderator_application(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $admin = User::create([
+            'name' => 'moderatorapprovaladmin',
+            'email' => 'moderator.approval.admin@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $admin->id, 'role_id' => $adminRole->id]);
+        $moderator = User::create([
+            'name' => 'pendingmoderator',
+            'email' => 'pending.moderator@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'pending_activation',
+        ]);
+        RoleAssignment::create(['user_id' => $moderator->id, 'role_id' => $moderatorRole->id]);
+
+        $this->actingAs($admin)
+            ->get('/admin/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Admin/Dashboard')
+                ->where('pendingModerators.0.id', $moderator->id));
+        $this->post("/admin/moderators/{$moderator->id}/activate")
+            ->assertRedirect('/admin/dashboard')
+            ->assertSessionHas('success', 'Moderator account activated.');
+
+        $this->assertSame('active', $moderator->fresh()->status);
+        $this->assertDatabaseMissing('users', [
+            'id' => $moderator->id,
+            'status' => 'pending_activation',
+        ]);
     }
 
     public function test_unauthenticated_requests_to_protected_routes_are_redirected_or_rejected(): void
@@ -624,7 +709,8 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $this->actingAs($lecturer)
             ->get('/lecturer/dashboard')
-            ->assertRedirect('/lecturer/questions');
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Lecturer/Dashboard'));
 
         // Moderator
         $moderator = User::create([
@@ -638,7 +724,9 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->actingAs($moderator)
             ->get('/moderator/dashboard')
             ->assertStatus(200)
-            ->assertJson(['message' => 'Moderator dashboard access granted.']);
+            ->assertInertia(fn ($page) => $page
+                ->component('Moderator/ReviewQueue')
+                ->has('reviewCases', 0));
     }
 
     public function test_role_based_authorization_rejects_unauthorized_roles_with_403(): void
