@@ -504,14 +504,14 @@ export default function Edit() {
             <LecturerNavigation />
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                 <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
-                    <div className="relative min-w-0">
+                    <div className="relative min-w-0 pl-12 sm:pl-0">
                         <Link
                             href="/lecturer/exam-papers"
                             aria-label="Back to exam papers"
                             title="Back"
-                            className="absolute -left-4 top-0 inline-flex h-10 w-4 items-center justify-center text-muted-text transition-colors hover:text-primary sm:-left-7 sm:size-7"
+                            className="absolute left-0 top-0 inline-flex size-11 items-center justify-center text-muted-text transition-colors hover:text-primary sm:-left-7 sm:size-7"
                         >
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 sm:size-4">
                                 <path d="m15 18-6-6 6-6M9 12h11" />
                             </svg>
                         </Link>

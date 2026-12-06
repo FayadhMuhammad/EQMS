@@ -6,7 +6,7 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-    title: 'EQMS | UUM',
+    title: 'EQMS | Exam Question Management System',
     description: 'Exam Question Management System',
 };
 
