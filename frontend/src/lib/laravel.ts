@@ -33,7 +33,7 @@ async function readJson<T>(response: Response, context: string): Promise<T> {
 export async function getLaravelPage(path: string): Promise<InertiaPage> {
     const requestHeaders = await headers();
     const cookie = requestHeaders.get('cookie');
-    const bootstrap = await fetch(laravelUrl('/csrf-token'), {
+    const bootstrap = await fetch(laravelUrl('/csrf-token?preserve_flash=1'), {
         headers: {
             Accept: 'application/json',
             ...(cookie ? { Cookie: cookie } : {}),

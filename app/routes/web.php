@@ -16,10 +16,16 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', [AuthController::class, 'showLanding'])->name('home');
-Route::get('/csrf-token', fn (\Illuminate\Http\Request $request) => response()->json([
-    'token' => $request->session()->token(),
-    'version' => Inertia::getVersion(),
-]))->name('frontend.csrf-token');
+Route::get('/csrf-token', function (\Illuminate\Http\Request $request) {
+    if ($request->boolean('preserve_flash')) {
+        $request->session()->reflash();
+    }
+
+    return response()->json([
+        'token' => $request->session()->token(),
+        'version' => Inertia::getVersion(),
+    ]);
+})->name('frontend.csrf-token');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
