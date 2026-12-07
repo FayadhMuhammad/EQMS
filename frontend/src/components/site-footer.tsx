@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { EqmsMark } from '@/components/EqmsMark';
 import { useLocale } from '@/components/LocaleContext';
 
 export function SiteFooter() {
@@ -16,26 +17,7 @@ export function SiteFooter() {
             <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 sm:grid-cols-2 sm:px-8 sm:py-20 lg:grid-cols-[1.5fr_1fr_1fr] lg:gap-16">
                 <section aria-labelledby="footer-about-heading">
                     <a href="/" className="site-footer-brand inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                        <svg
-                            aria-hidden="true"
-                            className="eqms-mark size-10 shrink-0"
-                            viewBox="0 0 64 64"
-                            fill="none"
-                        >
-                            <path d="M32 16C25 11 15 10 9 15V47C17 44 25 45 32 52C39 45 47 44 55 47V15C49 10 39 11 32 16Z" fill="#2384e8" />
-                            <path d="M32 16C25 11 15 10 9 15V47C17 44 25 45 32 52C39 45 47 44 55 47V15C49 10 39 11 32 16Z" stroke="#67cfff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-                            <path
-                                className="eqms-mark-outline-glow"
-                                pathLength="300"
-                                d="M32 16C25 11 15 10 9 15V47C17 44 25 45 32 52C39 45 47 44 55 47V15C49 10 39 11 32 16Z"
-                                stroke="#67cfff"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                            <path d="M32 16v36" stroke="#67cfff" strokeWidth="3.5" strokeLinecap="round" />
-                            <path d="M14 24c5-2 10-1 14 2M14 33c5-2 10-1 14 2M36 26c5-2 9-1 13 1M36 35c5-2 9-1 13 1" stroke="#ffd24a" strokeWidth="3.5" strokeLinecap="round" />
-                        </svg>
+                        <EqmsMark className="size-10 shrink-0" />
                         <span>
                             <span className="site-footer-brand-name block text-sm font-semibold tracking-[0.16em]">EQMS</span>
                             <span className="site-footer-brand-caption mt-0.5 block text-xs">{t('Academic assessment workspace')}</span>

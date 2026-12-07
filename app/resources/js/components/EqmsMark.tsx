@@ -1,3 +1,6 @@
+const coverPath =
+    'M4 12V43C15 41 24 43 32 50C40 43 49 41 60 43V12H56V39C47 38 39 41 32 47C25 41 17 38 8 39V12Z';
+
 interface EqmsMarkProps {
     className?: string;
 }
@@ -10,19 +13,26 @@ export function EqmsMark({ className }: EqmsMarkProps) {
             viewBox="0 0 64 64"
             fill="none"
         >
-            <path d="M32 16C25 11 15 10 9 15V47C17 44 25 45 32 52C39 45 47 44 55 47V15C49 10 39 11 32 16Z" fill="#2384e8" />
-            <path d="M32 16C25 11 15 10 9 15V47C17 44 25 45 32 52C39 45 47 44 55 47V15C49 10 39 11 32 16Z" stroke="#67cfff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={coverPath} fill="#0b2b4f" />
+            <path d="M8 8C17 8 25 11 32 16V47C25 41 17 38 8 39Z" fill="#0b2b4f" />
+            <path d="M56 8C47 8 39 11 32 16V47C39 41 47 38 56 39Z" fill="#0b2b4f" />
+            <path
+                d="M8 8V39C17 38 25 41 32 47M56 8V39C47 38 39 41 32 47"
+                stroke="#ffffff"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+            <path d="M31 15L32 14L33 15V50L32 49.5L31 50Z" fill="#d6b742" />
             <path
                 className="eqms-mark-outline-glow"
                 pathLength="300"
-                d="M32 16C25 11 15 10 9 15V47C17 44 25 45 32 52C39 45 47 44 55 47V15C49 10 39 11 32 16Z"
-                stroke="#67cfff"
+                d={coverPath}
+                stroke="#ffffff"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
-            <path d="M32 16v36" stroke="#67cfff" strokeWidth="3.5" strokeLinecap="round" />
-            <path d="M14 24c5-2 10-1 14 2M14 33c5-2 10-1 14 2M36 26c5-2 9-1 13 1M36 35c5-2 9-1 13 1" stroke="#ffd24a" strokeWidth="3.5" strokeLinecap="round" />
         </svg>
     );
 }
