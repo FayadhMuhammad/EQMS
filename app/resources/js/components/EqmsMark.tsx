@@ -25,11 +25,20 @@ export function EqmsMark({ className }: EqmsMarkProps) {
             />
             <path d="M31 15L32 14L33 15V50L32 49.5L31 50Z" fill="#d6b742" />
             <path
-                className="eqms-mark-outline-glow"
+                className="eqms-mark-beam-glow"
                 pathLength="300"
                 d={coverPath}
                 stroke="#ffffff"
-                strokeWidth="2"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+            <path
+                className="eqms-mark-beam-core"
+                pathLength="300"
+                d={coverPath}
+                stroke="#ffffff"
+                strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
