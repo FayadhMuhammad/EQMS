@@ -129,18 +129,15 @@ body {
     height: 2.5rem;
     flex: none;
     place-items: center;
-    border: 1px solid rgb(var(--white-rgb) / 0.28);
-    border-radius: 999px;
-    background: rgb(var(--white-rgb) / 0.08);
-    color: var(--gold);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     cursor: pointer;
-    transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    transition: transform 160ms ease;
 }
 
 .eqms-theme-toggle:hover {
     transform: translateY(-1px);
-    border-color: rgb(var(--white-rgb) / 0.55);
-    background: rgb(var(--white-rgb) / 0.16);
 }
 
 .eqms-theme-toggle:active {
@@ -148,13 +145,22 @@ body {
 }
 
 .eqms-theme-toggle:focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid rgb(var(--white-rgb) / 0.8);
     outline-offset: 3px;
+    border-radius: 0.25rem;
 }
 
 .eqms-theme-toggle svg {
     width: 1.2rem;
     height: 1.2rem;
+}
+
+.eqms-theme-icon-sun {
+    color: var(--gold);
+}
+
+.eqms-theme-icon-moon {
+    color: #cbd5e1;
 }
 
 .landing-nav .eqms-theme-toggle {

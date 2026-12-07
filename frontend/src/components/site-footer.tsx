@@ -66,7 +66,7 @@ export function SiteFooter() {
                     <dl className="mt-4 space-y-2 text-sm">
                         <div className="flex gap-2">
                             <dt className="font-medium text-surface/80">{t('Email')}</dt>
-                            <dd><a className="transition-colors hover:text-surface focus-visible:text-surface" href="mailto:eqms.web@gmail.com">eqms.web@gmail.com</a></dd>
+                            <dd><a className="transition-colors hover:text-surface focus-visible:text-surface" href="mailto:eqmsedu.site@gmail.com">eqmsedu.site@gmail.com</a></dd>
                         </div>
                         <div className="flex gap-2">
                             <dt className="font-medium text-surface/80">{t('Phone')}</dt>
