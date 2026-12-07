@@ -140,6 +140,8 @@ const iconPaths: Record<string, string> = {
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+    expand: 'M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3',
+    collapse: 'M8 3v5H3m18 0h-5V3m-8 18v-5H3m18 0h-5v5',
     replace: 'M20 7h-9m0 0 3-3m-3 3 3 3M4 17h9m0 0-3-3m3 3-3 3',
     snap: 'M4 7V4h3m10 0h3v3m0 10v3h-3M7 20H4v-3m3-5h10M12 7v10',
     grid: 'M4 4h16v16H4zM4 10h16M4 16h16M10 4v16M16 4v16',
@@ -328,6 +330,8 @@ export default function CanvasEditor({
     const [toolbarPopover, setToolbarPopover] = useState<string | null>(null);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [zoom, setZoom] = useState(1);
+    const zoomModeRef = useRef<'fit' | 'manual'>('fit');
+    const [isFullscreen, setIsFullscreen] = useState(false);
     const [snapEnabled, setSnapEnabled] = useState(true);
     const [gridEnabled, setGridEnabled] = useState(false);
     const [marginsEnabled, setMarginsEnabled] = useState(true);
@@ -341,7 +345,8 @@ export default function CanvasEditor({
     const textEditorRef = useRef<HTMLTextAreaElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const toolbarRef = useRef<HTMLDivElement>(null);
-    const workspaceRef = useRef<HTMLDivElement>(null);
+    const editorRef = useRef<HTMLDivElement>(null);
+    const canvasSectionRef = useRef<HTMLElement>(null);
     const gestureRef = useRef<Gesture | null>(null);
     const marqueeStartRef = useRef<{ pointerId: number; x: number; y: number; additive: boolean } | null>(null);
     const clipboardRef = useRef<CanvasElement[]>([]);
@@ -350,19 +355,30 @@ export default function CanvasEditor({
 
     useEffect(() => onDocumentChange(document), [document, onDocumentChange]);
 
+    const getFitZoom = () => {
+        const panelWidth = canvasSectionRef.current?.clientWidth ?? window.innerWidth - 420;
+        const availableWidth = Math.max(360, panelWidth - 80);
+        return Math.max(0.25, Math.min(3, availableWidth / (210 * MM_TO_PX)));
+    };
+
     useEffect(() => {
         const fit = () => {
-            const availableWidth = Math.max(360, (workspaceRef.current?.clientWidth ?? window.innerWidth - 420) - 80);
-            setZoom(Math.max(0.25, Math.min(3, availableWidth / (210 * MM_TO_PX))));
+            if (zoomModeRef.current === 'fit') setZoom(getFitZoom());
         };
         fit();
         window.addEventListener('resize', fit);
-        const observer = workspaceRef.current ? new ResizeObserver(fit) : null;
-        if (workspaceRef.current) observer?.observe(workspaceRef.current);
+        const observer = canvasSectionRef.current ? new ResizeObserver(fit) : null;
+        if (canvasSectionRef.current) observer?.observe(canvasSectionRef.current);
         return () => {
             window.removeEventListener('resize', fit);
             observer?.disconnect();
         };
+    }, []);
+
+    useEffect(() => {
+        const updateFullscreenState = () => setIsFullscreen(window.document.fullscreenElement === editorRef.current);
+        window.document.addEventListener('fullscreenchange', updateFullscreenState);
+        return () => window.document.removeEventListener('fullscreenchange', updateFullscreenState);
     }, []);
 
     const elements = elementArray(document, canvas);
@@ -1194,9 +1210,35 @@ export default function CanvasEditor({
     const pageStart = canvas === 'cover' ? document.cover.elements : document.inner.elements;
     const previewQuestionLabel = document.questions.numberStyle === 'paren' ? '(1)' : '1.';
     const previewPartLabel = document.questions.partStyle === 'wrapped' ? '(a)' : 'a)';
+    const setManualZoom = (value: number) => {
+        zoomModeRef.current = 'manual';
+        setZoom(value);
+    };
     const fitToWidth = () => {
-        const availableWidth = Math.max(360, (workspaceRef.current?.clientWidth ?? window.innerWidth - 420) - 80);
-        setZoom(Math.max(0.25, Math.min(3, availableWidth / (210 * MM_TO_PX))));
+        zoomModeRef.current = 'fit';
+        setZoom(getFitZoom());
+    };
+    const toggleFullscreen = async () => {
+        const editor = editorRef.current;
+        if (!editor) return;
+        setNotice('');
+        try {
+            if (window.document.fullscreenElement === editor) {
+                await window.document.exitFullscreen();
+                return;
+            }
+            if (!window.document.fullscreenEnabled || typeof editor.requestFullscreen !== 'function') {
+                setNotice('Fullscreen is not supported or is blocked by this browser.');
+                return;
+            }
+            await editor.requestFullscreen();
+        } catch (error) {
+            if (error instanceof DOMException) {
+                setNotice('The browser blocked fullscreen mode. Check its permissions and try again.');
+                return;
+            }
+            throw error;
+        }
     };
 
     const applyToolbarChange = (changes: Partial<CanvasElement>) => {
@@ -1284,7 +1326,10 @@ export default function CanvasEditor({
     );
 
     return (
-        <div className="min-w-0">
+        <div
+            ref={editorRef}
+            className={classNames('min-w-0', isFullscreen && 'flex h-dvh flex-col overflow-hidden bg-background')}
+        >
             <header className="sticky top-0 z-40 -mx-4 flex h-12 items-center gap-2 border-b border-border bg-surface/95 px-3 shadow-[var(--surface-shadow)] backdrop-blur sm:-mx-6 sm:px-4 lg:-mx-8 lg:px-6">
                 <EditorIconButton icon="back" label="Back to templates" title="Back to templates" onClick={onBack} />
                 <input
@@ -1309,6 +1354,11 @@ export default function CanvasEditor({
                 </div>
                 <div className="min-w-0 flex-1" />
                 <EditorIconButton icon="more" label="Keyboard shortcuts" title="Keyboard shortcuts" onClick={() => setShowShortcuts(true)} />
+                <EditorIconButton
+                    icon={isFullscreen ? 'collapse' : 'expand'}
+                    label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                    onClick={() => void toggleFullscreen()}
+                />
                 <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs sm:px-3 sm:text-sm" onClick={onPreview} disabled={!csrfToken || previewing}>
                     {previewing ? 'Preparing…' : 'Preview PDF'}
                 </Button>
@@ -1547,7 +1597,7 @@ export default function CanvasEditor({
                 </div>}
             </div>
 
-            <div className="flex min-h-[calc(100vh-7rem)] items-stretch">
+            <div className={classNames('flex items-stretch', isFullscreen ? 'min-h-0 flex-1' : 'min-h-[calc(100vh-7rem)]')}>
                 <nav className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-border bg-surface py-2" role="tablist" aria-label="Editor tools">
                     {([
                         ['elements', 'Elements', 'shape'],
@@ -1749,8 +1799,8 @@ export default function CanvasEditor({
                     {selectedIds.length === 1 && selected?.groupId && <button type="button" onClick={toggleGroup} className="w-full rounded border border-border px-2 py-2 text-xs font-semibold">Ungroup selection</button>}
                 </aside>}
 
-                <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background" aria-label="Template canvas">
-                    <div ref={workspaceRef} className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-10">
+                <section ref={canvasSectionRef} className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background" aria-label="Template canvas">
+                    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-10">
                         <div className="relative mx-auto" style={{ width: scaledWidth, height: scaledHeight }}>
                             <div
                                 ref={pageRef}
@@ -1941,9 +1991,9 @@ export default function CanvasEditor({
                             <EditorIconButton icon="guides" label="Guides" pressed={guidesEnabled} onClick={() => setGuidesEnabled(!guidesEnabled)} />
                         </div>
                         <div className="flex items-center gap-0.5">
-                            <EditorIconButton icon="minus" label="Zoom out" onClick={() => setZoom(Math.max(0.25, Math.round((zoom - 0.05) * 100) / 100))} />
-                            <button type="button" title="Canvas zoom" aria-label={`Zoom ${Math.round(zoom * 100)} percent`} onClick={() => setZoom(1)} className="min-w-12 rounded px-1 text-center text-xs font-medium text-muted-text hover:bg-background">{Math.round(zoom * 100)}%</button>
-                            <EditorIconButton icon="plus" label="Zoom in" onClick={() => setZoom(Math.min(3, Math.round((zoom + 0.05) * 100) / 100))} />
+                            <EditorIconButton icon="minus" label="Zoom out" onClick={() => setManualZoom(Math.max(0.25, Math.round((zoom - 0.05) * 100) / 100))} />
+                            <button type="button" title="Reset zoom to 100%" aria-label={`Zoom ${Math.round(zoom * 100)} percent; reset to 100%`} onClick={() => setManualZoom(1)} className="min-w-12 rounded px-1 text-center text-xs font-medium text-muted-text hover:bg-background">{Math.round(zoom * 100)}%</button>
+                            <EditorIconButton icon="plus" label="Zoom in" onClick={() => setManualZoom(Math.min(3, Math.round((zoom + 0.05) * 100) / 100))} />
                             <EditorIconButton icon="fit" label="Fit to width" title="Fit page to workspace width" onClick={fitToWidth} />
                         </div>
                     </footer>
