@@ -319,7 +319,7 @@ export default function Register() {
                                         : t('Creating account...')
                                     : data.role === 'lecturer'
                                         ? t('Create Lecturer account')
-                                        : t('Request Moderator access')}
+                                        : t('Request Access')}
                             </Button>
                         </form>
 
@@ -332,7 +332,7 @@ export default function Register() {
                             <a href={googleRegistrationUrl(data.role)}>
                                 <GoogleMark />
                                 {data.role === 'moderator'
-                                    ? t('Request Moderator access with Google')
+                                    ? t('Request Access with Google')
                                     : t('Sign up with Google')}
                             </a>
                         </Button>
