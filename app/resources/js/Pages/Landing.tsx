@@ -59,7 +59,7 @@ export default function Landing() {
 
                 <div className="landing-hero-content">
                     <p className="landing-eyebrow">Universiti Utara Malaysia</p>
-                    <h1 id="landing-title">{t('Thoughtful questions.')}<br />{t('Stronger assessments.')}</h1>
+                    <h1 id="landing-title">{t('Thoughtful questions')}<br />{t('Stronger assessments')}</h1>
                     <p className="landing-hero-copy">
                         {t('Build course-aligned questions and prepare examination papers in one academic workspace.')}
                     </p>
@@ -130,7 +130,7 @@ export default function Landing() {
 
             <section className="landing-paper-flow">
                 <div className="landing-paper-flow-heading">
-                    <h2>{t('How it works')}</h2>
+                    <h2>{t('How it works?')}</h2>
                 </div>
                 <ol className="landing-flow-list">
                     <li>
