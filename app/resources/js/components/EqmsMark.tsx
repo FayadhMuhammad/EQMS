@@ -1,5 +1,7 @@
 const coverPath =
     'M4 12V43C15 41 24 43 32 50C40 43 49 41 60 43V12H56V39C47 38 39 41 32 47C25 41 17 38 8 39V12Z';
+const orbitPath =
+    'M32 50C24 43 15 41 4 43V12H8V8C17 8 25 11 32 16C39 11 47 8 56 8V12H60V43C49 41 40 43 32 50Z';
 
 interface EqmsMarkProps {
     className?: string;
@@ -25,19 +27,19 @@ export function EqmsMark({ className }: EqmsMarkProps) {
             />
             <path d="M31 15L32 14L33 15V50L32 49.5L31 50Z" fill="#d6b742" />
             <path
-                className="eqms-mark-beam-glow"
+                className="eqms-mark-ray-glow"
                 pathLength="300"
-                d={coverPath}
-                stroke="#ffffff"
-                strokeWidth="9"
+                d={orbitPath}
+                stroke="#d6b742"
+                strokeWidth="6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
             <path
-                className="eqms-mark-beam-core"
+                className="eqms-mark-ray-core"
                 pathLength="300"
-                d={coverPath}
-                stroke="#ffffff"
+                d={orbitPath}
+                stroke="#d6b742"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
