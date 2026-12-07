@@ -141,9 +141,9 @@ export default function Dashboard() {
                     </div>
                 )}
 
-                <section aria-label="EQMS summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <section aria-label="EQMS summary" className="admin-dashboard-summary-grid">
                     {cards.map((card) => (
-                        <article key={card.label} className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)]">
+                        <article key={card.label} className="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)]">
                             <h2 className="text-xs font-medium text-warning" style={{ color: 'var(--warning)' }}>{card.label}</h2>
                             <p className="mt-2 text-4xl font-semibold tracking-tight text-black">{card.value}</p>
                             <p className="mt-1 text-xs text-muted-text">{card.detail}</p>

@@ -223,6 +223,12 @@ body {
     transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
+.admin-dashboard-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 0.75rem;
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .dashboard-paper-status-card:hover {
         transform: translateY(-2px);
