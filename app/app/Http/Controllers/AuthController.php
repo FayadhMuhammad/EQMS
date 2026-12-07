@@ -178,7 +178,7 @@ class AuthController extends Controller
 
         return redirect()->route('password.request')->with(
             'status',
-            'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.'
+            'If your details match an EQMS account, check your inbox or spam folder for a reset link.'
         );
     }
 

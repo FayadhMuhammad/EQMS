@@ -47,9 +47,20 @@ export default function ForgotPassword() {
                 </header>
 
                 {flash?.status && (
-                    <div className="mt-6 rounded-lg border border-primary/30 bg-primary-tint px-4 py-4 text-sm leading-5 text-navy" role="status" aria-live="polite">
-                        <p className="font-semibold">{t('Request received')}</p>
-                        <p className="mt-1">{t(flash.status)}</p>
+                    <div className="mt-5 flex items-start gap-3 rounded-xl border border-primary/25 bg-primary-tint px-4 py-3 text-sm leading-5 text-navy" role="status" aria-live="polite">
+                        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M4 6.5h16v11H4z" />
+                                <path d="m4.5 7 7.5 6 7.5-6" />
+                            </svg>
+                        </span>
+                        <div className="min-w-0">
+                            <p className="font-semibold">{t('Request received')}</p>
+                            <p className="mt-0.5">{t(flash.status)}</p>
+                            <p className="mt-1 text-xs leading-4 text-muted-text">
+                                {t('Open the link to set a new password. No email? Check your details and try again in 60 seconds.')}
+                            </p>
+                        </div>
                     </div>
                 )}
 

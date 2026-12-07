@@ -52,7 +52,7 @@ class PasswordRecoveryTest extends TestCase
         ]);
 
         $response->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If your details match an EQMS account, check your inbox or spam folder for a reset link.');
         Notification::assertSentTo($user, ResetPassword::class);
     }
 
@@ -65,7 +65,7 @@ class PasswordRecoveryTest extends TestCase
             'email' => 'unknown@example.edu',
         ])
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If your details match an EQMS account, check your inbox or spam folder for a reset link.');
 
         Notification::assertNothingSent();
     }
@@ -73,7 +73,7 @@ class PasswordRecoveryTest extends TestCase
     public function test_reset_request_message_survives_csrf_bootstrap_before_page_render(): void
     {
         Notification::fake();
-        $status = 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.';
+        $status = 'If your details match an EQMS account, check your inbox or spam folder for a reset link.';
 
         $this->post('/forgot-password', [
             'username' => 'unknownuser',
@@ -111,7 +111,7 @@ class PasswordRecoveryTest extends TestCase
             'email' => $user->email,
         ])
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If your details match an EQMS account, check your inbox or spam folder for a reset link.');
 
         Notification::assertSentTo($user, ResetPassword::class);
     }
@@ -130,7 +130,7 @@ class PasswordRecoveryTest extends TestCase
             'username' => 'differentuser',
             'email' => $user->email,
         ])->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If your details match an EQMS account, check your inbox or spam folder for a reset link.');
 
         Notification::assertNothingSent();
     }
@@ -149,11 +149,11 @@ class PasswordRecoveryTest extends TestCase
 
         $this->post('/forgot-password', $payload)
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If your details match an EQMS account, check your inbox or spam folder for a reset link.');
 
         $this->post('/forgot-password', $payload)
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check the inbox and spam/junk folder, then open the link to set a new password. If no email arrives, confirm the username and email match your account and wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If your details match an EQMS account, check your inbox or spam folder for a reset link.');
 
         Notification::assertSentToTimes($user, ResetPassword::class, 1);
     }
