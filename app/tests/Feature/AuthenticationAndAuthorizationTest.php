@@ -6,10 +6,12 @@ use App\Models\PersonalSetting;
 use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\User;
+use App\Notifications\ModeratorAccountActivated;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
@@ -609,7 +611,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'hacker@example.edu']);
     }
 
-    public function test_moderator_self_registration_creates_an_active_account_eligible_for_immediate_login(): void
+    public function test_moderator_self_registration_waits_for_admin_approval(): void
     {
         $response = $this->post('/register', [
             'username' => 'hackermod',
@@ -620,21 +622,26 @@ class AuthenticationAndAuthorizationTest extends TestCase
         ]);
 
         $response->assertRedirect('/login')
-            ->assertSessionHas('status', 'Moderator account created successfully. You may now sign in.');
+            ->assertSessionHas('status', 'Your Moderator access request has been submitted. We will email you when it is approved.');
         $user = User::where('email', 'hackermod@example.edu')->firstOrFail();
-        $this->assertSame('active', $user->status);
+        $this->assertSame('pending_activation', $user->status);
         $this->assertTrue($user->hasRole('moderator'));
         $this->assertFalse($user->hasRole('lecturer'));
 
-        $this->post('/login', [
+        $this->from('/login')->post('/login', [
             'username' => 'hackermod',
             'password' => 'Password123!',
-        ])->assertRedirect('/moderator/assignments');
-        $this->assertAuthenticatedAs($user);
+        ])->assertRedirect('/login')
+            ->assertSessionHasErrors([
+                'username' => 'Your account is awaiting moderator approval. We will email you once it is approved.',
+            ]);
+        $this->assertGuest();
     }
 
     public function test_admin_can_activate_a_pending_moderator_application(): void
     {
+        Notification::fake();
+
         $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
         $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
         $admin = User::create([
@@ -660,9 +667,14 @@ class AuthenticationAndAuthorizationTest extends TestCase
                 ->where('pendingModerators.0.id', $moderator->id));
         $this->post("/admin/moderators/{$moderator->id}/activate")
             ->assertRedirect('/admin/dashboard')
-            ->assertSessionHas('success', 'Moderator account activated.');
+            ->assertSessionHas('success', 'Moderator account activated and an approval email was sent.');
 
         $this->assertSame('active', $moderator->fresh()->status);
+        Notification::assertSentTo(
+            $moderator,
+            ModeratorAccountActivated::class,
+            fn (ModeratorAccountActivated $notification, array $channels): bool => in_array('mail', $channels, true)
+        );
         $this->assertDatabaseMissing('users', [
             'id' => $moderator->id,
             'status' => 'pending_activation',

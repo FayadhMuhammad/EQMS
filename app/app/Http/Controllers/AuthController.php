@@ -101,7 +101,9 @@ class AuthController extends Controller
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
-                'username' => 'Your account is pending activation or has been suspended. Please contact an administrator.',
+                'username' => $user->isPendingActivation()
+                    ? 'Your account is awaiting moderator approval. We will email you once it is approved.'
+                    : 'Your account has been suspended. Please contact an administrator.',
             ]);
         }
 
@@ -265,7 +267,7 @@ class AuthController extends Controller
                 'name' => $validated['username'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
-                'status' => 'active',
+                'status' => $validated['role'] === 'moderator' ? 'pending_activation' : 'active',
             ]);
 
             $role = Role::firstOrCreate(
@@ -286,10 +288,11 @@ class AuthController extends Controller
             ]);
         });
 
-        return redirect()->route('login')->with(
-            'status',
-            ucfirst($validated['role']).' account created successfully. You may now sign in.'
-        );
+        $statusMessage = $validated['role'] === 'moderator'
+            ? 'Your Moderator access request has been submitted. We will email you when it is approved.'
+            : 'Lecturer account created successfully. You may now sign in.';
+
+        return redirect()->route('login')->with('status', $statusMessage);
     }
 
     public function redirectToGoogle(Request $request): RedirectResponse|\Symfony\Component\HttpFoundation\RedirectResponse
@@ -348,7 +351,7 @@ class AuthController extends Controller
                 }
 
                 if ($user && ! $user->isActive()) {
-                    return [null, false];
+                    return [$user, false];
                 }
 
                 if ($user) {
@@ -369,7 +372,7 @@ class AuthController extends Controller
                         'email' => $email,
                         'google_id' => $googleId,
                         'password' => Hash::make(Str::random(64)),
-                        'status' => 'active',
+                        'status' => $registrationRole === 'moderator' ? 'pending_activation' : 'active',
                     ]);
                     $user->forceFill(['email_verified_at' => now()])->save();
 
@@ -420,9 +423,16 @@ class AuthController extends Controller
         }
 
         if (! $user->isActive()) {
+            if ($user->isPendingActivation()) {
+                return redirect()->route('login')->with(
+                    'status',
+                    'Your Moderator access request has been submitted. We will email you when it is approved.'
+                );
+            }
+
             return redirect()->route($fallbackRoute)->with(
                 'error',
-                'Your account is not active. Please contact an administrator.'
+                'Your account has been suspended. Please contact an administrator.'
             );
         }
 

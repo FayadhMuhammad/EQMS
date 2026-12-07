@@ -139,6 +139,18 @@ export default function Register() {
                                         {t(errors.role)}
                                     </p>
                                 )}
+                                <p
+                                    className={`mt-2 rounded-lg border px-3 py-2 text-xs leading-5 ${
+                                        data.role === 'moderator'
+                                            ? 'border-warning bg-warning-bg text-warning'
+                                            : 'border-border bg-background text-muted-text'
+                                    }`}
+                                    role="status"
+                                >
+                                    {data.role === 'moderator'
+                                        ? t('Moderator access requires administrator approval. We will email you when it is approved.')
+                                        : t('Lecturer accounts are available immediately after registration.')}
+                                </p>
                             </div>
                             <div>
                                 <Label
@@ -302,10 +314,12 @@ export default function Register() {
 
                             <Button type="submit" size="lg" className="mt-1 h-11 w-full text-base" disabled={processing}>
                                 {processing
-                                    ? t('Creating account...')
+                                    ? data.role === 'moderator'
+                                        ? t('Submitting access request...')
+                                        : t('Creating account...')
                                     : data.role === 'lecturer'
                                         ? t('Create Lecturer account')
-                                        : t('Create Moderator account')}
+                                        : t('Request Moderator access')}
                             </Button>
                         </form>
 
@@ -317,7 +331,9 @@ export default function Register() {
                         <Button asChild variant="outline" size="lg" className="h-11 w-full text-base">
                             <a href={googleRegistrationUrl(data.role)}>
                                 <GoogleMark />
-                                {t('Sign up with Google')}
+                                {data.role === 'moderator'
+                                    ? t('Request Moderator access with Google')
+                                    : t('Sign up with Google')}
                             </a>
                         </Button>
                         <p className="mt-4 text-center text-sm text-muted-text">

@@ -42,7 +42,7 @@ interface DashboardProps {
             previewUrl: string | null;
         }[];
     } | null;
-    flash: { error?: string | null };
+    flash: { error?: string | null; success?: string | null; warning?: string | null };
 }
 
 function formatDate(value: string | null): string {
@@ -125,6 +125,16 @@ export default function Dashboard() {
                     </p>
                 </header>
 
+                {flash?.success && (
+                    <div className="mb-4 rounded-lg border border-success bg-success-bg px-4 py-3 text-sm text-success" role="status">
+                        {flash.success}
+                    </div>
+                )}
+                {flash?.warning && (
+                    <div className="mb-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-sm text-warning" role="status">
+                        {flash.warning}
+                    </div>
+                )}
                 {flash?.error && (
                     <div className="mb-4 rounded-lg border border-danger bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">
                         {flash.error}
@@ -163,7 +173,7 @@ export default function Dashboard() {
                                         className="bg-primary text-surface hover:bg-primary-hover"
                                         onClick={() => router.post(`/admin/moderators/${moderator.id}/activate`, {}, { preserveScroll: true })}
                                     >
-                                        Activate Moderator
+                                        Approve & notify
                                     </Button>
                                 </li>
                             ))}

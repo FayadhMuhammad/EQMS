@@ -104,7 +104,7 @@ class GoogleAuthenticationTest extends TestCase
         $this->assertNotSame('new.lecturer@example.edu', $user->password);
     }
 
-    public function test_google_registration_creates_and_signs_in_an_active_moderator_account(): void
+    public function test_google_moderator_registration_waits_for_approval_without_signing_in(): void
     {
         $this->mockGoogleUser(GoogleUser::fake([
             'id' => 'google-moderator-150',
@@ -118,12 +118,12 @@ class GoogleAuthenticationTest extends TestCase
             'google_auth_role' => 'moderator',
         ])
             ->get('/auth/google/callback')
-            ->assertRedirect('/moderator/assignments')
-            ->assertSessionHas('status', 'Your Google account was registered as a Moderator.');
+            ->assertRedirect('/login')
+            ->assertSessionHas('status', 'Your Moderator access request has been submitted. We will email you when it is approved.');
 
         $user = User::where('email', 'new.moderator@example.edu')->firstOrFail();
-        $this->assertAuthenticatedAs($user);
-        $this->assertSame('active', $user->status);
+        $this->assertGuest();
+        $this->assertSame('pending_activation', $user->status);
         $this->assertTrue($user->isModerator());
         $this->assertFalse($user->isLecturer());
         $this->assertDatabaseCount('role_assignments', 1);

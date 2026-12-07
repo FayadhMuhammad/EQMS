@@ -36,7 +36,7 @@ EQMS brings examination-question workflows into one application. Lecturers can o
 | **Review workflow** | Submit questions and papers for review; moderators can work with assigned reviews and record decisions. |
 | **Academic setup** | Maintain courses, topics, and Course Learning Outcomes (CLOs) used by question and paper workflows. |
 | **Templates** | Create and manage exam-paper templates, preview versions, and activate a selected version. |
-| **Accounts and access** | Sign-in, registration, password recovery, optional Google authentication, and role-based access for administrators, lecturers, and moderators. |
+| **Accounts and access** | Lecturer self-registration, administrator-approved Moderator accounts, password recovery, optional Google authentication, and role-based access. |
 
 ### Role-oriented workspace
 
