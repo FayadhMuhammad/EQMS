@@ -47,8 +47,9 @@ export default function ForgotPassword() {
                 </header>
 
                 {flash?.status && (
-                    <div className="mt-6 rounded-lg border border-border bg-primary-tint px-4 py-3 text-sm leading-5 text-navy" role="status" aria-live="polite">
-                        {t(flash.status)}
+                    <div className="mt-6 rounded-lg border border-primary/30 bg-primary-tint px-4 py-4 text-sm leading-5 text-navy" role="status" aria-live="polite">
+                        <p className="font-semibold">{t('Request received')}</p>
+                        <p className="mt-1">{t(flash.status)}</p>
                     </div>
                 )}
 

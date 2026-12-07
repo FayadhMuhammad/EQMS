@@ -52,7 +52,7 @@ class PasswordRecoveryTest extends TestCase
         ]);
 
         $response->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the account exists, a reset link will be sent shortly. Please wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check your inbox and spam/junk folder, then open the link to set a new password. If it does not arrive, wait 60 seconds before trying again.');
         Notification::assertSentTo($user, ResetPassword::class);
     }
 
@@ -65,7 +65,7 @@ class PasswordRecoveryTest extends TestCase
             'email' => 'unknown@example.edu',
         ])
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the account exists, a reset link will be sent shortly. Please wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check your inbox and spam/junk folder, then open the link to set a new password. If it does not arrive, wait 60 seconds before trying again.');
 
         Notification::assertNothingSent();
     }
@@ -86,7 +86,7 @@ class PasswordRecoveryTest extends TestCase
             'email' => $user->email,
         ])
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the account exists, a reset link will be sent shortly. Please wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check your inbox and spam/junk folder, then open the link to set a new password. If it does not arrive, wait 60 seconds before trying again.');
 
         Notification::assertSentTo($user, ResetPassword::class);
     }
@@ -123,11 +123,11 @@ class PasswordRecoveryTest extends TestCase
 
         $this->post('/forgot-password', $payload)
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the account exists, a reset link will be sent shortly. Please wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check your inbox and spam/junk folder, then open the link to set a new password. If it does not arrive, wait 60 seconds before trying again.');
 
         $this->post('/forgot-password', $payload)
             ->assertRedirect('/forgot-password')
-            ->assertSessionHas('status', 'If the account exists, a reset link will be sent shortly. Please wait 60 seconds before trying again.');
+            ->assertSessionHas('status', 'If the username and email match an EQMS account, a reset link will be sent to that email. Check your inbox and spam/junk folder, then open the link to set a new password. If it does not arrive, wait 60 seconds before trying again.');
 
         Notification::assertSentToTimes($user, ResetPassword::class, 1);
     }
