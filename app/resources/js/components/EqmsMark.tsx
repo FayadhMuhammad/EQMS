@@ -31,7 +31,7 @@ export function EqmsMark({ className }: EqmsMarkProps) {
                 pathLength="300"
                 d={orbitPath}
                 stroke="#d6b742"
-                strokeWidth="6"
+                strokeWidth="4.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
@@ -40,7 +40,7 @@ export function EqmsMark({ className }: EqmsMarkProps) {
                 pathLength="300"
                 d={orbitPath}
                 stroke="#d6b742"
-                strokeWidth="2.5"
+                strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />

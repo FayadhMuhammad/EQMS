@@ -481,7 +481,7 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 
 .eqms-mark {
     overflow: visible;
-    filter: drop-shadow(0 0 2px rgb(214 183 66 / 0.32)) drop-shadow(0 0 6px rgb(214 183 66 / 0.16));
+    filter: drop-shadow(0 0 1px rgb(214 183 66 / 0.2)) drop-shadow(0 0 4px rgb(214 183 66 / 0.1));
     animation: eqms-mark-aura 4.5s ease-in-out infinite;
 }
 
@@ -493,27 +493,27 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 }
 
 .eqms-mark-ray-glow {
-    stroke-dasharray: 13 287;
-    opacity: 0.82;
-    filter: blur(1.4px) drop-shadow(0 0 3px #d6b742) drop-shadow(0 0 8px rgb(214 183 66 / 0.72));
+    stroke-dasharray: 9 291;
+    opacity: 0.56;
+    filter: blur(1.1px) drop-shadow(0 0 2px #d6b742) drop-shadow(0 0 6px rgb(214 183 66 / 0.48));
 }
 
 .eqms-mark-ray-core {
-    stroke-dasharray: 5 295;
-    opacity: 1;
-    filter: drop-shadow(0 0 2px #f3d567);
+    stroke-dasharray: 3 297;
+    opacity: 0.82;
+    filter: drop-shadow(0 0 1px rgb(243 213 103 / 0.82));
 }
 
 :root:not([data-theme="dark"]) .eqms-mark-ray-glow {
     filter:
-        blur(1.4px)
-        drop-shadow(0 0 1px rgb(11 43 79 / 0.76))
-        drop-shadow(0 0 4px #d6b742)
-        drop-shadow(0 0 8px rgb(214 183 66 / 0.76));
+        blur(1.1px)
+        drop-shadow(0 0 1px rgb(11 43 79 / 0.56))
+        drop-shadow(0 0 3px rgb(214 183 66 / 0.78))
+        drop-shadow(0 0 6px rgb(214 183 66 / 0.5));
 }
 
 :root:not([data-theme="dark"]) .eqms-mark-ray-core {
-    filter: drop-shadow(0 0 1px rgb(11 43 79 / 0.78)) drop-shadow(0 0 2px #f3d567);
+    filter: drop-shadow(0 0 1px rgb(11 43 79 / 0.58)) drop-shadow(0 0 2px rgb(243 213 103 / 0.8));
 }
 
 @keyframes eqms-mark-ray-orbit {
@@ -524,11 +524,11 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 
 @keyframes eqms-mark-aura {
     0%, 100% {
-        filter: drop-shadow(0 0 2px rgb(214 183 66 / 0.25)) drop-shadow(0 0 5px rgb(214 183 66 / 0.12));
+        filter: drop-shadow(0 0 1px rgb(214 183 66 / 0.14)) drop-shadow(0 0 3px rgb(214 183 66 / 0.06));
     }
 
     50% {
-        filter: drop-shadow(0 0 3px rgb(214 183 66 / 0.42)) drop-shadow(0 0 8px rgb(214 183 66 / 0.24));
+        filter: drop-shadow(0 0 2px rgb(214 183 66 / 0.24)) drop-shadow(0 0 5px rgb(214 183 66 / 0.12));
     }
 }
 

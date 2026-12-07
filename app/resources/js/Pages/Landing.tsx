@@ -61,7 +61,7 @@ export default function Landing() {
                     <p className="landing-eyebrow">Universiti Utara Malaysia</p>
                     <h1 id="landing-title">{t('Thoughtful questions')}<br />{t('Stronger assessments')}</h1>
                     <p className="landing-hero-copy">
-                        {t('Build course-aligned questions and prepare examination papers in one academic workspace.')}
+                        {t('Build course aligned questions and prepare examination papers in one academic workspace.')}
                     </p>
                     <div className="landing-hero-actions">
                         <Button asChild size="lg" className="landing-primary-action">
@@ -93,7 +93,7 @@ export default function Landing() {
                     <p className="landing-section-label">{t('A workspace for academic assessment')}</p>
                     <h2 id="overview-title">{t('Welcome to EQMS')}</h2>
                     <p>
-                        {t('EQMS brings question authoring, course outcomes, and examination-paper preparation into a clearer academic workflow for the School of Computing.')}
+                        {t('EQMS brings question authoring, course outcomes, and examination paper preparation into a clearer academic workflow for the School of Computing.')}
                     </p>
                 </div>
             </section>
