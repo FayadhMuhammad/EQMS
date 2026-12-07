@@ -8,6 +8,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { formatMarks } from '@/lib/formatMarks';
 import { paperStatusBadgeClass } from '@/lib/paperStatusBadge';
 import { cn } from '@/lib/utils';
+import { laravelProxyUrl } from '@next/lib/laravel-url';
 
 function Button(props: ButtonProps) {
     return <SharedButton {...props} className={cn(props.className, 'hover:translate-y-0 active:translate-y-0')} />;
@@ -168,7 +169,7 @@ export default function Index() {
                                         )}
                                         {paper.downloadUrl ? (
                                             <a
-                                                href={paper.downloadUrl}
+                                                href={laravelProxyUrl(paper.downloadUrl)}
                                                 aria-label={`Download exam paper ${paper.title}`}
                                                 title="Download PDF"
                                                 className="inline-flex size-8 items-center justify-center rounded-md text-primary transition-colors hover:bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
