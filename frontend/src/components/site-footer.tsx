@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { EqmsMark } from '@/components/EqmsMark';
 import { useLocale } from '@/components/LocaleContext';
 
@@ -16,13 +17,13 @@ export function SiteFooter() {
         <footer className="site-footer mt-auto border-t border-surface/10 bg-navy text-surface/80 backdrop-blur-md">
             <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 sm:grid-cols-2 sm:px-8 sm:py-20 lg:grid-cols-[1.5fr_1fr_1fr] lg:gap-16">
                 <section aria-labelledby="footer-about-heading">
-                    <a href="/" className="site-footer-brand inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <Link href="/" className="site-footer-brand inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <EqmsMark className="size-10 shrink-0" />
                         <span>
                             <span className="site-footer-brand-name block text-sm font-semibold tracking-[0.16em]">EQMS</span>
                             <span className="site-footer-brand-caption mt-0.5 block text-xs">{t('Academic assessment workspace')}</span>
                         </span>
-                    </a>
+                    </Link>
                     <h2 id="footer-about-heading" className="sr-only">{t('About EQMS')}</h2>
                     <p className="mt-5 max-w-md text-sm leading-6 text-surface/80">
                         {t('A dedicated workspace for preparing, organizing, and managing examination questions and papers.')}
@@ -35,8 +36,8 @@ export function SiteFooter() {
                     <ul className="mt-4 space-y-3 text-sm">
                         <li><a className="transition-colors hover:text-surface focus-visible:text-surface" href="#overview">{t('About the system')}</a></li>
                         <li><a className="transition-colors hover:text-surface focus-visible:text-surface" href="#features">{t('How it works')}</a></li>
-                        <li><a className="transition-colors hover:text-surface focus-visible:text-surface" href="/login">{t('Sign in')}</a></li>
-                        <li><a className="transition-colors hover:text-surface focus-visible:text-surface" href="/register">{t('Lecturer registration')}</a></li>
+                        <li><Link className="transition-colors hover:text-surface focus-visible:text-surface" href="/login" prefetch>{t('Sign in')}</Link></li>
+                        <li><Link className="transition-colors hover:text-surface focus-visible:text-surface" href="/register" prefetch>{t('Lecturer registration')}</Link></li>
                     </ul>
                 </nav>
 

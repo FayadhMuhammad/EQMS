@@ -33,7 +33,7 @@ export default function ForgotPassword() {
                 <div className="absolute inset-0  bg-[size:28px_28px] opacity-40" />
             </div>
             <section className="relative z-10 flex min-h-[28rem] w-full max-w-md flex-col rounded-3xl border border-border bg-surface/90 p-6 shadow-[var(--surface-shadow)] backdrop-blur-xl sm:p-8">
-                <Link href="/login" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <Link href="/login" prefetch className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <span className="flex size-10 items-center justify-center text-navy"><EqmsMark className="size-9" /></span>
                     <span className="text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>
                 </Link>
@@ -107,6 +107,7 @@ export default function ForgotPassword() {
             </section>
             <Link
                 href="/login"
+                prefetch
                 className="relative z-10 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-text transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4">

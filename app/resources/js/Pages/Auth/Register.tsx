@@ -72,6 +72,7 @@ export default function Register() {
                     <div className="relative z-10">
                         <Link
                             href="/"
+                            prefetch
                             aria-label={t('EQMS home')}
                             className="inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
                         >
@@ -337,6 +338,7 @@ export default function Register() {
                             {t('Already have an account?')}{' '}
                             <Link
                                 href="/login"
+                                prefetch
                                 className="font-semibold text-primary underline-offset-4 hover:text-primary-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                             >
                                 {t('Sign in')}

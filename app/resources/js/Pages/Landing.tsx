@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Link } from '@inertiajs/react';
+import { preload } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { EqmsMark } from '@/components/EqmsMark';
@@ -8,6 +10,9 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { useLocale } from '@/components/LocaleContext';
 
 export default function Landing() {
+    preload('/images/university-campus.webp', { as: 'image', fetchPriority: 'high' });
+    preload('/images/uum-dewan-mas.webp', { as: 'image', fetchPriority: 'low' });
+
     const [activeSlide, setActiveSlide] = useState(0);
     const { t } = useLocale();
 
@@ -41,7 +46,7 @@ export default function Landing() {
         <main className="landing-page public-page-scale">
             <section className={`landing-hero${activeSlide === 1 ? ' landing-hero-slide-1' : ''}`} aria-labelledby="landing-title">
                 <header className="landing-nav">
-                    <a href="/" aria-label={t('EQMS home')} className="landing-brand">
+                    <Link href="/" aria-label={t('EQMS home')} className="landing-brand">
                         <span className="landing-brand-mark" aria-hidden="true">
                             <EqmsMark />
                         </span>
@@ -49,7 +54,7 @@ export default function Landing() {
                             <span className="landing-brand-name">EQMS</span>
                             <span className="landing-brand-caption">{t('EXAM QUESTION MANAGEMENT SYSTEM')}</span>
                         </span>
-                    </a>
+                    </Link>
                     <nav aria-label={t('Main navigation')} className="landing-nav-links">
                         <ThemeToggle />
                         <a href="#overview">{t('About EQMS')}</a>
@@ -65,7 +70,7 @@ export default function Landing() {
                     </p>
                     <div className="landing-hero-actions">
                         <Button asChild size="lg" className="landing-primary-action">
-                            <a href="/login">{t('Sign in')}</a>
+                            <Link href="/login" prefetch>{t('Sign in')}</Link>
                         </Button>
                         <a className="landing-secondary-action" href="#features">
                             {t('Explore')}

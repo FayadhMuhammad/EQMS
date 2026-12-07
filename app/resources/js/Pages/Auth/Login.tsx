@@ -192,7 +192,7 @@ export default function Login() {
                                 size="link"
                                 className="rounded-md text-sm font-medium text-primary no-underline hover:text-navy hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                             >
-                                <Link href="/forgot-password">{t('Forgot password?')}</Link>
+                                <Link href="/forgot-password" prefetch>{t('Forgot password?')}</Link>
                             </Button>
                         </div>
 
@@ -221,13 +221,14 @@ export default function Login() {
                             size="link"
                             className="rounded-md font-semibold text-primary no-underline hover:text-navy hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
-                            <Link href="/register">{t('Create an account')}</Link>
+                            <Link href="/register" prefetch>{t('Create an account')}</Link>
                         </Button>
                     </p>
                 </div>
             </section>
             <Link
                 href="/"
+                prefetch
                 className="relative z-10 inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-text transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4">

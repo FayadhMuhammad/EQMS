@@ -42,7 +42,7 @@ export default function ResetPassword() {
     return (
         <main className="flex flex-1 items-center justify-center bg-background px-4 py-12 text-ink sm:px-6">
             <section className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-[var(--surface-shadow)] sm:p-9">
-                <Link href="/login" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <Link href="/login" prefetch className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <span className="flex size-10 items-center justify-center text-navy"><EqmsMark className="size-9" /></span>
                     <span className="text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>
                 </Link>
@@ -128,6 +128,7 @@ export default function ResetPassword() {
                 <p className="mt-6 text-center text-sm text-muted-text">
                     <Link
                         href="/login"
+                        prefetch
                         className="rounded-sm font-semibold text-primary no-underline hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                         {t('Return to Login')}
