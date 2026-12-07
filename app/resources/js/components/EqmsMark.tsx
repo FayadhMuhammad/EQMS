@@ -15,9 +15,9 @@ export function EqmsMark({ className }: EqmsMarkProps) {
             viewBox="0 0 64 64"
             fill="none"
         >
-            <path d={coverPath} fill="#0b2b4f" />
-            <path d="M8 8C17 8 25 11 32 16V47C25 41 17 38 8 39Z" fill="#0b2b4f" />
-            <path d="M56 8C47 8 39 11 32 16V47C39 41 47 38 56 39Z" fill="#0b2b4f" />
+            <path d={coverPath} fill="#2b5f8d" />
+            <path d="M8 8C17 8 25 11 32 16V47C25 41 17 38 8 39Z" fill="#2b5f8d" />
+            <path d="M56 8C47 8 39 11 32 16V47C39 41 47 38 56 39Z" fill="#2b5f8d" />
             <path
                 d="M8 8V39C17 38 25 41 32 47M56 8V39C47 38 39 41 32 47"
                 stroke="#ffffff"
