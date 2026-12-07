@@ -95,9 +95,6 @@ export default function Register() {
                             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-navy">
                                 {t('Create an account')}
                             </h1>
-                            <p className="mt-1 text-base leading-6 text-muted-text">
-                                {t('Choose the role that matches your responsibilities.')}
-                            </p>
                         </header>
 
                         {errors.role && (

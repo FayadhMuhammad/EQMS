@@ -21,7 +21,8 @@ export function EqmsMark({ className }: EqmsMarkProps) {
                 strokeLinecap="round"
                 strokeLinejoin="round"
             />
-            <path d="M32 16v36M14 24c5-2 10-1 14 2M14 33c5-2 10-1 14 2M36 26c5-2 9-1 13 1M36 35c5-2 9-1 13 1" stroke="#ffd24a" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M32 16v36" stroke="#67cfff" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M14 24c5-2 10-1 14 2M14 33c5-2 10-1 14 2M36 26c5-2 9-1 13 1M36 35c5-2 9-1 13 1" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
         </svg>
     );
 }
