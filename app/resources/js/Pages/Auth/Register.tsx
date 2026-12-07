@@ -225,7 +225,7 @@ export default function Register() {
                                 >
                                     {t('Password')}
                                 </Label>
-                                <div className={`flex overflow-hidden rounded-lg border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                <div data-password-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
                                     errors.password ? 'border-danger focus-within:border-danger' : 'border-border focus-within:border-primary'
                                 }`}>
                                     <Input
@@ -268,7 +268,7 @@ export default function Register() {
                                 >
                                     {t('Confirm password')}
                                 </Label>
-                                <div className={`flex overflow-hidden rounded-lg border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                <div data-password-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
                                     errors.password_confirmation
                                         ? 'border-danger focus-within:border-danger'
                                         : 'border-border focus-within:border-primary'

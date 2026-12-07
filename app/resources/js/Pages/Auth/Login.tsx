@@ -119,7 +119,7 @@ export default function Login() {
                             >
                                 {t('Password')}
                             </Label>
-                            <div className={`flex overflow-hidden rounded-xl border bg-background/80 transition-all focus-within:bg-surface focus-within:ring-4 focus-within:ring-primary/5 ${
+                            <div data-password-field className={`flex overflow-hidden rounded-xl border bg-background/80 transition-all focus-within:bg-surface focus-within:ring-4 focus-within:ring-primary/5 ${
                                 errors.password
                                     ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
                                     : 'border-border/80 focus-within:border-input-border'
@@ -141,7 +141,7 @@ export default function Login() {
                                     visible={showPassword}
                                     label={t('password')}
                                     onToggle={() => setShowPassword((visible) => !visible)}
-                                    className="h-11 w-11 shrink-0 rounded-none border-0 bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-background focus-visible:z-10 focus-visible:ring-0"
+                                    className="h-11 w-11 shrink-0 rounded-none border-0 border-l border-border bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-background focus-visible:z-10 focus-visible:ring-0"
                                 />
                             </div>
                             {errors.password ? (

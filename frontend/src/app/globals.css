@@ -1468,6 +1468,10 @@ main :is(button, a, input, select, textarea):focus-visible {
     outline-offset: 2px;
 }
 
+main [data-password-field] :is(input, button):focus-visible {
+    outline: none;
+}
+
 [data-slot="button"] {
     min-height: 2.5rem;
 }
