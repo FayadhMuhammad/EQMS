@@ -1034,20 +1034,22 @@ main {
     align-items: center;
     justify-content: center;
     padding: 0 2rem;
-    border: 1px solid rgb(255 255 255 / 0.85);
+    border: 1px solid #ffffff;
     border-radius: 0.3rem;
-    color: #ffffff;
+    background-color: #ffffff;
+    color: var(--navy);
     font-size: 1rem;
     font-weight: 700;
     line-height: 1.25rem;
     text-decoration: none;
+    box-shadow: var(--surface-shadow);
     transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .landing-secondary-action:hover {
     border-color: #ffffff;
-    background-color: rgb(255 255 255 / 0.16);
-    color: #ffffff;
+    background-color: #f2f4f6;
+    color: var(--navy);
     transform: translateY(-2px);
 }
 
@@ -1839,11 +1841,6 @@ textarea {
 
 :root[data-theme="dark"] .landing-hero-pagination button:not([aria-pressed="true"]) {
     border-color: rgb(255 255 255 / 0.85);
-}
-
-:root[data-theme="dark"] .landing-secondary-action {
-    border-color: rgb(255 255 255 / 0.85);
-    color: #ffffff;
 }
 
 :root[data-theme="dark"] .landing-section-label {
