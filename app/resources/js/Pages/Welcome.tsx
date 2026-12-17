@@ -28,7 +28,7 @@ export default function Welcome() {
             <div className="w-full max-w-xl rounded-2xl border border-border bg-surface p-8 shadow-[var(--surface-shadow)]">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-                        <EqmsMark className="size-7 text-ink" />
+                        <EqmsMark idPrefix="welcome" className="size-7 text-ink" />
                         <span>EQMS</span>
                     </div>
                     {auth?.user && (

@@ -142,7 +142,10 @@ class LecturerQuestionBankTest extends TestCase
                 ->component('Moderator/ReviewQueue')
                 ->has('reviewCases', 1)
                 ->where('reviewCases.0.question.prompt', 'Explain formative assessment.')
-                ->where('reviewCases.0.question.lecturer', $this->lecturer->name));
+                ->where('reviewCases.0.question.lecturer', $this->lecturer->name)
+                ->where('workspaceNotifications.count', 1)
+                ->where('workspaceNotifications.items.0.title', 'Question awaiting review')
+                ->where('workspaceNotifications.items.0.href', '/moderator/dashboard'));
 
         $reviewCase = DB::table('review_cases')
             ->where('target_question_revision_id', $question->current_revision_id)

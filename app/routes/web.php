@@ -51,6 +51,8 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'active', \App\Http\Middleware\PreventAuthenticatedPageCache::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::put('/settings/password', [AuthController::class, 'updatePassword'])
+        ->name('account.password.update');
 
     Route::get('/welcome', function () {
         return Inertia::render('Welcome');

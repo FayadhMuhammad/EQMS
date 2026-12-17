@@ -40,10 +40,16 @@ export default function ResetPassword() {
     };
 
     return (
-        <main className="flex flex-1 items-center justify-center bg-background px-4 py-12 text-ink sm:px-6">
-            <section className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-[var(--surface-shadow)] sm:p-9">
+        <main className="auth-page relative isolate flex flex-1 items-center justify-center overflow-hidden px-4 py-12 text-ink sm:px-6">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="absolute -left-24 -top-32 size-80 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute -right-24 top-1/4 size-96 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute -bottom-40 left-1/3 size-96 rounded-full bg-transparent blur-3xl" />
+                <div className="absolute inset-0 bg-[size:28px_28px] opacity-40" />
+            </div>
+            <section className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-[var(--surface-shadow)] sm:p-9">
                 <Link href="/login" prefetch className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <span className="flex size-10 items-center justify-center text-navy"><EqmsMark className="size-9" /></span>
+                    <span className="flex size-10 items-center justify-center text-navy"><EqmsMark idPrefix="reset-password" className="size-9" /></span>
                     <span className="text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>
                 </Link>
 

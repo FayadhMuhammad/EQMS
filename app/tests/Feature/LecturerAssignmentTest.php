@@ -246,7 +246,7 @@ class LecturerAssignmentTest extends TestCase
         }
     }
 
-    public function test_lecturer_dashboard_shows_own_assignments_and_due_date_summary(): void
+    public function test_lecturer_dashboard_shows_own_assignments_and_summary(): void
     {
         $lecturer = $this->createUser('dashboardlecturer', 'lecturer');
         $otherLecturer = $this->createUser('otherdashboardlecturer', 'lecturer');
@@ -297,7 +297,6 @@ class LecturerAssignmentTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Lecturer/Dashboard')
                 ->where('summary.activeAssignments', 1)
-                ->where('summary.dueSoon', 1)
                 ->where('summary.submitted', 1)
                 ->where('summary.completed', 1)
                 ->where('summary.papers', 1)
@@ -305,7 +304,64 @@ class LecturerAssignmentTest extends TestCase
                 ->has('assignments', 3)
                 ->where('assignments.0.id', $activeAssignment->id)
                 ->where('assignments.1.status', 'submitted')
-                ->where('assignments.2.status', 'completed'));
+                ->where('assignments.2.status', 'completed')
+                ->where('workspaceNotifications.count', 1)
+                ->has('workspaceNotifications.items', 1)
+                ->where('workspaceNotifications.items.0.id', 'assignment-'.$activeAssignment->id)
+                ->where('workspaceNotifications.items.0.href', '/lecturer/dashboard#assignments'));
+    }
+
+    public function test_lecturer_notifications_include_overdue_and_seven_day_deadlines_only(): void
+    {
+        $lecturer = $this->createUser('deadlinelecturer', 'lecturer');
+        $otherLecturer = $this->createUser('otherdeadlinelecturer', 'lecturer');
+        $course = Course::create(['code' => 'DUE404', 'title' => 'Deadline Course']);
+        $overdue = LecturerAssignment::query()->create([
+            'title' => 'Overdue task',
+            'lecturer_id' => $lecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'FINAL EXAMINATION',
+            'instructions' => 'Complete the overdue paper.',
+            'due_at' => today()->subDay()->toDateString(),
+            'status' => 'in_progress',
+        ]);
+        $dueInSevenDays = LecturerAssignment::query()->create([
+            'title' => 'Upcoming task',
+            'lecturer_id' => $lecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'MIDTERM EXAMINATION',
+            'instructions' => 'Complete the upcoming paper.',
+            'due_at' => today()->addDays(7)->toDateString(),
+            'status' => 'assigned',
+        ]);
+        LecturerAssignment::query()->create([
+            'title' => 'Later task',
+            'lecturer_id' => $lecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'QUIZ',
+            'instructions' => 'Complete the later paper.',
+            'due_at' => today()->addDays(8)->toDateString(),
+            'status' => 'assigned',
+        ]);
+        LecturerAssignment::query()->create([
+            'title' => 'Other lecturer task',
+            'lecturer_id' => $otherLecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'QUIZ',
+            'instructions' => 'This belongs to another lecturer.',
+            'due_at' => today()->addDay()->toDateString(),
+            'status' => 'assigned',
+        ]);
+
+        $this->actingAs($lecturer)
+            ->get(route('lecturer.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('workspaceNotifications.count', 2)
+                ->has('workspaceNotifications.items', 2)
+                ->where('workspaceNotifications.items.0.id', 'assignment-'.$overdue->id)
+                ->where('workspaceNotifications.items.0.overdue', true)
+                ->where('workspaceNotifications.items.1.id', 'assignment-'.$dueInSevenDays->id));
     }
 
     private function createUser(string $name, string $roleName): User

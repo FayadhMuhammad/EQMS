@@ -33,22 +33,11 @@ async function readJson<T>(response: Response, context: string): Promise<T> {
 export async function getLaravelPage(path: string): Promise<InertiaPage> {
     const requestHeaders = await headers();
     const cookie = requestHeaders.get('cookie');
-    const bootstrap = await fetch(laravelUrl('/csrf-token?preserve_flash=1'), {
-        headers: {
-            Accept: 'application/json',
-            ...(cookie ? { Cookie: cookie } : {}),
-        },
-        cache: 'no-store',
-    });
-    if (!bootstrap.ok) {
-        throw new Error(`Laravel returned ${bootstrap.status} while initializing the page request.`);
-    }
-    const { version } = await readJson<{ version: string | null }>(bootstrap, 'initializing the page request');
     const response = await fetch(laravelUrl(path), {
         headers: {
             Accept: 'text/html, application/xhtml+xml',
             'X-Inertia': 'true',
-            'X-Inertia-Version': version ?? '',
+            'X-EQMS-Next-Page': '1',
             'X-Requested-With': 'XMLHttpRequest',
             ...(cookie ? { Cookie: cookie } : {}),
         },
@@ -74,7 +63,7 @@ export async function getLaravelPage(path: string): Promise<InertiaPage> {
             component: 'Moderator/Dashboard',
             props: { message: payload.message },
             url: path,
-            version,
+            version: null,
         };
     }
 

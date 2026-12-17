@@ -2,8 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\WorkspaceNotificationFeed;
+use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Inertia\Support\Header;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -18,6 +21,19 @@ class HandleInertiaRequests extends Middleware
     public function version(Request $request): ?string
     {
         return parent::version($request);
+    }
+
+    public function handle(Request $request, Closure $next)
+    {
+        if ($request->header('X-EQMS-Next-Page') === '1') {
+            $request->headers->set(Header::VERSION, $this->version($request) ?? '');
+
+            if ($request->hasSession()) {
+                $request->session()->reflash();
+            }
+        }
+
+        return parent::handle($request, $next);
     }
 
     /**
@@ -48,6 +64,7 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
                 'warning' => fn () => $request->session()->get('warning'),
             ],
+            'workspaceNotifications' => fn () => app(WorkspaceNotificationFeed::class)->forUser($user),
         ];
     }
 }

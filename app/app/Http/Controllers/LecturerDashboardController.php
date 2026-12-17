@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\LecturerAssignment;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,15 +31,6 @@ class LecturerDashboardController extends Controller
                 true,
             ),
         );
-        $today = Carbon::today();
-        $dueSoonCount = $activeAssignments->filter(function (LecturerAssignment $assignment) use ($today): bool {
-            $dueAt = $assignment->due_at?->format('Y-m-d');
-
-            return $dueAt !== null
-                && $dueAt >= $today->toDateString()
-                && $dueAt <= $today->copy()->addDays(7)->toDateString();
-        })->count();
-
         $assignmentCards = $assignments
             ->map(function (LecturerAssignment $assignment) use ($courseCodeColumn, $courseTitleColumn): array {
                 $paper = $assignment->examination;
@@ -67,7 +57,6 @@ class LecturerDashboardController extends Controller
         return Inertia::render('Lecturer/Dashboard', [
             'summary' => [
                 'activeAssignments' => $activeAssignments->count(),
-                'dueSoon' => $dueSoonCount,
                 'submitted' => $assignments->where('status', 'submitted')->count(),
                 'completed' => $assignments->where('status', 'completed')->count(),
                 'questions' => $user->authoredQuestions()->where('status', '!=', 'deleted')->count(),

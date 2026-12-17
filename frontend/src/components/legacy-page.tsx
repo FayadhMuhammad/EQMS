@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { InertiaPageProvider, type InertiaPageData } from '@next/lib/inertia-compat';
+import { InertiaPageProvider, usePage, type InertiaPageData } from '@next/lib/inertia-compat';
 import type { ComponentType } from 'react';
 import { useLocale } from '@/components/LocaleContext';
 
@@ -53,13 +53,18 @@ const pages: Record<string, ComponentType<Record<string, unknown>>> = {
     'Moderator/Assignments': dynamic(() => import('../../../app/resources/js/Pages/Moderator/Assignments')),
 };
 
-export function LegacyPage({ page }: { page: InertiaPageData }) {
+function CurrentLegacyPage() {
+    const page = usePage();
     const Page = pages[page.component];
     if (!Page) throw new Error(`No Next.js page adapter is registered for Laravel component "${page.component}".`);
 
+    return <Page {...page.props} />;
+}
+
+export function LegacyPage({ page }: { page: InertiaPageData }) {
     return (
         <InertiaPageProvider page={page}>
-            <Page {...page.props} />
+            <CurrentLegacyPage />
         </InertiaPageProvider>
     );
 }

@@ -76,7 +76,7 @@ export default function Register() {
                             aria-label={t('EQMS home')}
                             className="inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
                         >
-                            <EqmsMark className="size-9" />
+                            <EqmsMark idPrefix="register" className="size-9" />
                             <span className="text-sm font-semibold tracking-[0.14em]">EQMS</span>
                         </Link>
                         <h2 className="mt-2 max-w-sm text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">

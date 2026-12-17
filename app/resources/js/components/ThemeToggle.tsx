@@ -6,7 +6,11 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     const [isDark, setIsDark] = useState(false);
 
     useEffect(() => {
-        setIsDark(document.documentElement.dataset.theme === 'dark');
+        const syncTheme = () => setIsDark(document.documentElement.dataset.theme === 'dark');
+        syncTheme();
+        window.addEventListener('eqms-theme-change', syncTheme);
+
+        return () => window.removeEventListener('eqms-theme-change', syncTheme);
     }, []);
 
     const toggleTheme = () => {
@@ -19,6 +23,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
         } catch (error) {
             console.error('Unable to save the EQMS theme preference.', error);
         }
+        window.dispatchEvent(new Event('eqms-theme-change'));
     };
 
     return (

@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { laravelUrl } from '@next/lib/laravel';
 
 type RouteContext = {
-    params: Promise<{ path: string[] }>;
+    params: Promise<{ path?: string[] }>;
 };
 
 const allowedMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
 async function proxy(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-    const { path } = await context.params;
+    const { path = [] } = await context.params;
     const upstreamUrl = laravelUrl(`/${path.map(encodeURIComponent).join('/')}`);
     upstreamUrl.search = request.nextUrl.search;
 
@@ -22,6 +22,7 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
         'x-requested-with',
         'x-inertia',
         'x-inertia-version',
+        'x-eqms-next-page',
     ]) {
         const value = request.headers.get(name);
         if (value) headers.set(name, value);

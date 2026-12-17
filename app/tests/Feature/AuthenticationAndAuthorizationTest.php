@@ -62,6 +62,19 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->assertSame(session()->token(), $response->json('token'));
     }
 
+    public function test_next_page_requests_render_without_a_separate_version_bootstrap(): void
+    {
+        config(['app.asset_url' => 'https://assets.example.test']);
+
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-EQMS-Next-Page' => '1',
+            'Accept' => 'text/html, application/xhtml+xml',
+        ])->get('/')
+            ->assertOk()
+            ->assertJsonPath('component', 'Landing');
+    }
+
     public function test_guest_homepage_renders_the_public_eqms_landing_page(): void
     {
         $this->withHeaders([
@@ -414,6 +427,50 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_authenticated_user_can_change_password_with_current_password(): void
+    {
+        $user = User::create([
+            'name' => 'passwordsettings',
+            'email' => 'password.settings@example.edu',
+            'password' => Hash::make('CurrentPass123!'),
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)
+            ->from('/welcome')
+            ->put('/settings/password', [
+                'current_password' => 'CurrentPass123!',
+                'password' => 'UpdatedPass456!',
+                'password_confirmation' => 'UpdatedPass456!',
+            ])
+            ->assertRedirect('/welcome')
+            ->assertSessionHas('success', 'Password updated successfully.');
+
+        $this->assertTrue(Hash::check('UpdatedPass456!', $user->fresh()->password));
+    }
+
+    public function test_password_change_rejects_an_incorrect_current_password(): void
+    {
+        $user = User::create([
+            'name' => 'passwordsettingswrong',
+            'email' => 'password.settings.wrong@example.edu',
+            'password' => Hash::make('CurrentPass123!'),
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)
+            ->from('/welcome')
+            ->put('/settings/password', [
+                'current_password' => 'WrongPass123!',
+                'password' => 'UpdatedPass456!',
+                'password_confirmation' => 'UpdatedPass456!',
+            ])
+            ->assertRedirect('/welcome')
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertTrue(Hash::check('CurrentPass123!', $user->fresh()->password));
+    }
+
     public function test_login_fails_with_nonexistent_user(): void
     {
         $response = $this->from('/login')->post('/login', [
@@ -509,7 +566,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $response = $this->post('/logout');
 
-        $response->assertRedirect('/login');
+        $response->assertRedirect('/');
         $this->assertGuest();
     }
 
@@ -531,7 +588,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
             ->assertHeader('Expires', '0');
         $this->assertStringContainsString('no-store', (string) $dashboardResponse->headers->get('Cache-Control'));
 
-        $logoutResponse = $this->post('/logout')->assertRedirect('/login');
+        $logoutResponse = $this->post('/logout')->assertRedirect('/');
         $this->assertStringContainsString('no-store', (string) $logoutResponse->headers->get('Cache-Control'));
 
         $this->get('/admin/dashboard')->assertRedirect('/login');

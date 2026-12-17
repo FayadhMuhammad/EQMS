@@ -34,7 +34,7 @@ export default function ForgotPassword() {
             </div>
             <section className="relative z-10 flex min-h-[28rem] w-full max-w-md flex-col rounded-3xl border border-border bg-surface/90 p-6 shadow-[var(--surface-shadow)] backdrop-blur-xl sm:p-8">
                 <Link href="/login" prefetch className="inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <span className="flex size-10 items-center justify-center text-navy"><EqmsMark className="size-9" /></span>
+                    <span className="flex size-10 items-center justify-center text-navy"><EqmsMark idPrefix="forgot-password" className="size-9" /></span>
                     <span className="text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>
                 </Link>
 

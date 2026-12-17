@@ -18,7 +18,7 @@ export function SiteFooter() {
             <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 sm:grid-cols-2 sm:px-8 sm:py-20 lg:grid-cols-[1.5fr_1fr_1fr] lg:gap-16">
                 <section aria-labelledby="footer-about-heading">
                     <Link href="/" className="site-footer-brand inline-flex items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                        <EqmsMark className="size-10 shrink-0" />
+                        <EqmsMark idPrefix="next-site-footer" className="size-10 shrink-0" />
                         <span>
                             <span className="site-footer-brand-name block text-sm font-semibold tracking-[0.16em]">EQMS</span>
                             <span className="site-footer-brand-caption mt-0.5 block text-xs">{t('Academic assessment workspace')}</span>
@@ -34,10 +34,10 @@ export function SiteFooter() {
                 <nav aria-labelledby="footer-links-heading">
                     <h2 id="footer-links-heading" className="text-sm font-semibold text-surface">{t('Explore EQMS')}</h2>
                     <ul className="mt-4 space-y-3 text-sm">
-                        <li><a className="transition-colors hover:text-surface focus-visible:text-surface" href="#overview">{t('About the system')}</a></li>
-                        <li><a className="transition-colors hover:text-surface focus-visible:text-surface" href="#features">{t('How it works')}</a></li>
-                        <li><Link className="transition-colors hover:text-surface focus-visible:text-surface" href="/login" prefetch>{t('Sign in')}</Link></li>
-                        <li><Link className="transition-colors hover:text-surface focus-visible:text-surface" href="/register" prefetch>{t('Lecturer registration')}</Link></li>
+                        <li><a className="site-footer-link" href="#overview">{t('About the system')}</a></li>
+                        <li><a className="site-footer-link" href="#features">{t('How it works')}</a></li>
+                        <li><Link className="site-footer-link" href="/login" prefetch>{t('Sign in')}</Link></li>
+                        <li><Link className="site-footer-link" href="/register" prefetch>{t('Lecturer registration')}</Link></li>
                     </ul>
                 </nav>
 
@@ -49,11 +49,11 @@ export function SiteFooter() {
                     <dl className="mt-4 space-y-2 text-sm">
                         <div className="flex gap-2">
                             <dt className="font-medium text-surface/80">{t('Email')}</dt>
-                            <dd><a className="transition-colors hover:text-surface focus-visible:text-surface" href="mailto:eqmsedu.site@gmail.com">eqmsedu.site@gmail.com</a></dd>
+                            <dd><a className="site-footer-link" href="mailto:eqmsedu.site@gmail.com">eqmsedu.site@gmail.com</a></dd>
                         </div>
                         <div className="flex gap-2">
                             <dt className="font-medium text-surface/80">{t('Phone')}</dt>
-                            <dd><a className="transition-colors hover:text-surface focus-visible:text-surface" href="tel:+60143287087">+60143287087</a></dd>
+                            <dd><a className="site-footer-link" href="tel:+60143287087">+60143287087</a></dd>
                         </div>
                     </dl>
                 </section>

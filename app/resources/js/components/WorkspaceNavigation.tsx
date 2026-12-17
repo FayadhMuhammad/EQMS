@@ -1,6 +1,6 @@
-import { Link, useForm } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
-import type { MouseEvent } from 'react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useConfirmation } from '@/components/ConfirmationDialog';
@@ -20,6 +20,23 @@ interface WorkspaceNavigationProps {
     roleLabel: string;
     userName: string;
     links: WorkspaceLink[];
+}
+
+interface WorkspaceNotification {
+    id: string;
+    type: 'approval' | 'review' | 'deadline';
+    title: string;
+    description: string;
+    href: string;
+    overdue?: boolean;
+}
+
+interface WorkspacePageProps {
+    [key: string]: unknown;
+    workspaceNotifications?: {
+        count: number;
+        items: WorkspaceNotification[];
+    };
 }
 
 function NavigationIcon({ name }: { name: WorkspaceLink['icon'] }) {
@@ -42,16 +59,55 @@ function NavigationIcon({ name }: { name: WorkspaceLink['icon'] }) {
 
 export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links }: WorkspaceNavigationProps) {
     const { t } = useLocale();
+    const { workspaceNotifications } = usePage<WorkspacePageProps>().props;
     const { post, processing } = useForm({});
+    const passwordForm = useForm({
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    });
     const { confirm, dialog } = useConfirmation();
+    const settingsDialogRef = useRef<HTMLDialogElement>(null);
+    const notificationsRef = useRef<HTMLDivElement>(null);
+    const notificationsButtonRef = useRef<HTMLButtonElement>(null);
     const [collapsed, setCollapsed] = useState(false);
     const [preferencesLoaded, setPreferencesLoaded] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const [passwordUpdated, setPasswordUpdated] = useState(false);
     const activeLink = links.find((link) => link.active);
     const initials = userName.trim().charAt(0).toUpperCase() || 'U';
     const localizedWorkspaceLabel = t(workspaceLabel);
     const localizedRoleLabel = t(roleLabel);
+    const notificationFeed = workspaceNotifications ?? { count: 0, items: [] };
+    const notificationLabel = notificationFeed.count > 0
+        ? `${t('Notifications')}: ${notificationFeed.count}`
+        : t('Notifications');
+
+    useEffect(() => {
+        if (!notificationsOpen) return;
+
+        const closeOnOutsideClick = (event: globalThis.PointerEvent) => {
+            if (event.target instanceof Node && !notificationsRef.current?.contains(event.target)) {
+                setNotificationsOpen(false);
+            }
+        };
+        const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setNotificationsOpen(false);
+                notificationsButtonRef.current?.focus();
+            }
+        };
+
+        document.addEventListener('pointerdown', closeOnOutsideClick);
+        document.addEventListener('keydown', closeOnEscape);
+
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutsideClick);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [notificationsOpen]);
 
     useEffect(() => {
         setCollapsed(window.localStorage.getItem('eqms-sidebar-collapsed') === 'true');
@@ -89,6 +145,17 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
         if (confirmed) post('/logout');
     };
 
+    const updatePassword = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        passwordForm.put('/settings/password', {
+            preserveScroll: true,
+            onSuccess: () => {
+                passwordForm.reset();
+                setPasswordUpdated(true);
+            },
+        });
+    };
+
     const toggleSidebar = () => {
         if (isMobile) {
             setMobileOpen((open) => !open);
@@ -96,6 +163,12 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
         }
 
         setCollapsed((value) => !value);
+    };
+
+    const openSettings = () => {
+        setMobileOpen(false);
+        const settingsDialog = settingsDialogRef.current;
+        if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
     };
 
     return (
@@ -119,6 +192,78 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                 </button>
                 <div className="eqms-topbar-page" aria-live="polite">{t(activeLink?.label ?? workspaceLabel)}</div>
                 <div className="eqms-topbar-user">
+                    <div className="eqms-notifications" ref={notificationsRef}>
+                        <button
+                            ref={notificationsButtonRef}
+                            type="button"
+                            className="eqms-notifications-toggle"
+                            aria-label={notificationLabel}
+                            aria-expanded={notificationsOpen}
+                            aria-controls="eqms-notifications-panel"
+                            title={notificationLabel}
+                            onClick={() => setNotificationsOpen((open) => !open)}
+                        >
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                                <path d="M10 21h4" />
+                            </svg>
+                            {notificationFeed.count > 0 && (
+                                <span className="eqms-notifications-badge" aria-hidden="true">
+                                    {notificationFeed.count > 9 ? '9+' : notificationFeed.count}
+                                </span>
+                            )}
+                        </button>
+                        {notificationsOpen && (
+                            <div
+                                id="eqms-notifications-panel"
+                                className="eqms-notifications-panel"
+                                role="region"
+                                aria-labelledby="eqms-notifications-title"
+                            >
+                                <div className="eqms-notifications-heading">
+                                    <h2 id="eqms-notifications-title">{t('Notifications')}</h2>
+                                    {notificationFeed.count > 0 && <span>{notificationFeed.count}</span>}
+                                </div>
+                                {notificationFeed.items.length > 0 ? (
+                                    <ul className="eqms-notifications-list">
+                                        {notificationFeed.items.map((notification) => (
+                                            <li key={notification.id}>
+                                                <Link
+                                                    href={notification.href}
+                                                    className="eqms-notifications-item"
+                                                    data-kind={notification.type}
+                                                    data-overdue={notification.overdue ? 'true' : undefined}
+                                                    onClick={() => setNotificationsOpen(false)}
+                                                >
+                                                    <span className="eqms-notifications-marker" aria-hidden="true" />
+                                                    <span className="eqms-notifications-copy">
+                                                        <strong>{t(notification.title)}</strong>
+                                                        <small>{t(notification.description)}</small>
+                                                    </span>
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <div className="eqms-notifications-empty" role="status">
+                                        <span className="eqms-notifications-empty-icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                                                <circle cx="12" cy="12" r="9" />
+                                                <path d="m8 12 2.5 2.5L16 9" />
+                                            </svg>
+                                        </span>
+                                        <strong>{t('No notifications yet')}</strong>
+                                        <p>{t('Action items for your role will appear here when something needs attention.')}</p>
+                                    </div>
+                                )}
+                                {notificationFeed.count > notificationFeed.items.length && (
+                                    <p className="eqms-notifications-more">
+                                        {t('Showing')} {notificationFeed.items.length} {t('of')} {notificationFeed.count}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
                     <ThemeToggle />
                     <span className="eqms-sidebar-avatar" aria-hidden="true">{initials}</span>
                     <span>
@@ -126,6 +271,18 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                         <small>{roleLabel}</small>
                     </span>
                 </div>
+                <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={processing}
+                    onClick={logout}
+                    aria-label={t(processing ? 'Signing out...' : 'Sign out')}
+                    title={t(processing ? 'Signing out...' : 'Sign out')}
+                    className="eqms-topbar-signout"
+                >
+                    <span>{t(processing ? 'Signing out...' : 'Sign out')}</span>
+                </Button>
             </header>
 
             {mobileOpen && (
@@ -142,7 +299,7 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
             >
                 <div className="eqms-sidebar-header">
                     <Link href={links[0]?.href ?? '/'} className="eqms-sidebar-brand" onClick={() => setMobileOpen(false)} title={localizedWorkspaceLabel}>
-                        <span className="eqms-sidebar-mark" aria-hidden="true"><EqmsMark /></span>
+                        <span className="eqms-sidebar-mark" aria-hidden="true"><EqmsMark idPrefix="workspace-sidebar" /></span>
                         <span className="eqms-sidebar-brand-copy"><strong>EQMS</strong><small>{localizedWorkspaceLabel}</small></span>
                     </Link>
                     <button
@@ -175,26 +332,160 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                     ))}
                 </nav>
                 <div className="eqms-sidebar-account">
-                    <div className="eqms-sidebar-user">
-                        <span className="eqms-sidebar-avatar" aria-hidden="true">{initials}</span>
-                        <span className="eqms-sidebar-user-copy"><strong>{userName}</strong><small>{localizedRoleLabel}</small></span>
-                    </div>
-                    <Button
+                    <button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={processing}
-                        onClick={logout}
-                        aria-label={t(processing ? 'Signing out...' : 'Sign out')}
-                        className="eqms-sidebar-signout w-full rounded-lg text-[var(--charcoal)]"
+                        className="eqms-sidebar-settings"
+                        onClick={openSettings}
+                        aria-label={t('Settings')}
+                        title={t('Settings')}
                     >
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M10 2.8h4l.6 2.1a7.2 7.2 0 0 1 1.6.9l2.1-.6 2 3.5-1.5 1.5v2l1.5 1.5-2 3.5-2.1-.6a7.2 7.2 0 0 1-1.6.9l-.6 2.1h-4l-.6-2.1a7.2 7.2 0 0 1-1.6-.9l-2.1.6-2-3.5 1.5-1.5v-2L3.7 8.7l2-3.5 2.1.6a7.2 7.2 0 0 1 1.6-.9L10 2.8z" />
+                            <circle cx="12" cy="12" r="3" />
                         </svg>
-                        <span>{t(processing ? 'Signing out...' : 'Sign out')}</span>
-                    </Button>
+                        <span>{t('Settings')}</span>
+                    </button>
                 </div>
             </aside>
+            <dialog
+                ref={settingsDialogRef}
+                className="eqms-settings-dialog"
+                aria-labelledby="eqms-settings-title"
+                onClose={() => {
+                    passwordForm.reset();
+                    passwordForm.clearErrors();
+                    setPasswordUpdated(false);
+                }}
+                onClick={(event) => {
+                    if (event.target === event.currentTarget) event.currentTarget.close();
+                }}
+            >
+                <div className="eqms-settings-content">
+                    <header className="eqms-settings-header">
+                        <div>
+                            <h2 id="eqms-settings-title">{t('Settings')}</h2>
+                        </div>
+                        <button
+                            type="button"
+                            className="eqms-settings-close"
+                            onClick={() => settingsDialogRef.current?.close()}
+                            aria-label={t('Close settings')}
+                        >
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                                <path d="m6 6 12 12M18 6 6 18" />
+                            </svg>
+                        </button>
+                    </header>
+                    <section className="eqms-settings-section" aria-labelledby="eqms-settings-workspace">
+                        <h3 id="eqms-settings-workspace">{t('Workspace')}</h3>
+                        <div className="eqms-settings-details">
+                            <div><span>{t('Account')}</span><strong>{userName}</strong></div>
+                            <div><span>{t('Workspace')}</span><strong>{localizedWorkspaceLabel}</strong></div>
+                            <div><span>{t('Role')}</span><strong>{localizedRoleLabel}</strong></div>
+                        </div>
+                    </section>
+                    <section className="eqms-settings-section" aria-labelledby="eqms-settings-appearance">
+                        <h3 id="eqms-settings-appearance">{t('Appearance')}</h3>
+                        <div className="eqms-settings-row">
+                            <div>
+                                <strong>{t('Color theme')}</strong>
+                                <span>{t('Choose light or dark mode for your workspace.')}</span>
+                            </div>
+                            <ThemeToggle />
+                        </div>
+                    </section>
+                    <section className="eqms-settings-section" aria-labelledby="eqms-settings-security">
+                        <h3 id="eqms-settings-security">{t('Security')}</h3>
+                        <form className="eqms-settings-password-form" onSubmit={updatePassword}>
+                            <p>{t('Change your password to keep your account secure.')}</p>
+                            <label className="eqms-settings-field" htmlFor="eqms-current-password">
+                                <span>{t('Current password')}</span>
+                                <input
+                                    id="eqms-current-password"
+                                    className="eqms-settings-input"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    required
+                                    value={passwordForm.data.current_password}
+                                    aria-invalid={Boolean(passwordForm.errors.current_password)}
+                                    aria-describedby={passwordForm.errors.current_password ? 'eqms-current-password-error' : undefined}
+                                    onChange={(event) => {
+                                        passwordForm.setData('current_password', event.currentTarget.value);
+                                        passwordForm.clearErrors('current_password');
+                                        setPasswordUpdated(false);
+                                    }}
+                                />
+                                {passwordForm.errors.current_password && (
+                                    <span id="eqms-current-password-error" className="eqms-settings-password-error" role="alert">
+                                        {passwordForm.errors.current_password}
+                                    </span>
+                                )}
+                            </label>
+                            <label className="eqms-settings-field" htmlFor="eqms-new-password">
+                                <span>{t('New password')}</span>
+                                <input
+                                    id="eqms-new-password"
+                                    className="eqms-settings-input"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    minLength={8}
+                                    required
+                                    value={passwordForm.data.password}
+                                    aria-invalid={Boolean(passwordForm.errors.password)}
+                                    aria-describedby={passwordForm.errors.password ? 'eqms-new-password-error' : undefined}
+                                    onChange={(event) => {
+                                        passwordForm.setData('password', event.currentTarget.value);
+                                        passwordForm.clearErrors('password');
+                                        setPasswordUpdated(false);
+                                    }}
+                                />
+                                {passwordForm.errors.password && (
+                                    <span id="eqms-new-password-error" className="eqms-settings-password-error" role="alert">
+                                        {passwordForm.errors.password}
+                                    </span>
+                                )}
+                            </label>
+                            <label className="eqms-settings-field" htmlFor="eqms-password-confirmation">
+                                <span>{t('Confirm new password')}</span>
+                                <input
+                                    id="eqms-password-confirmation"
+                                    className="eqms-settings-input"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    minLength={8}
+                                    required
+                                    value={passwordForm.data.password_confirmation}
+                                    aria-invalid={Boolean(passwordForm.errors.password_confirmation)}
+                                    aria-describedby={passwordForm.errors.password_confirmation ? 'eqms-password-confirmation-error' : undefined}
+                                    onChange={(event) => {
+                                        passwordForm.setData('password_confirmation', event.currentTarget.value);
+                                        passwordForm.clearErrors('password_confirmation');
+                                        setPasswordUpdated(false);
+                                    }}
+                                />
+                                {passwordForm.errors.password_confirmation && (
+                                    <span id="eqms-password-confirmation-error" className="eqms-settings-password-error" role="alert">
+                                        {passwordForm.errors.password_confirmation}
+                                    </span>
+                                )}
+                            </label>
+                            <Button
+                                type="submit"
+                                disabled={passwordForm.processing}
+                                className="eqms-settings-password-submit"
+                            >
+                                {t(passwordForm.processing ? 'Updating password...' : 'Update password')}
+                            </Button>
+                            {passwordUpdated && (
+                                <p className="eqms-settings-password-status" role="status">
+                                    {t('Password updated successfully.')}
+                                </p>
+                            )}
+                        </form>
+                    </section>
+                    <p className="eqms-settings-note">{t('Theme and sidebar preferences are saved on this device.')}</p>
+                </div>
+            </dialog>
             {dialog}
         </div>
     );

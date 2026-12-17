@@ -10,7 +10,7 @@ export function SiteFooter() {
                         className="inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                         <span className="flex size-11 items-center justify-center text-navy">
-                            <EqmsMark className="size-9" />
+                            <EqmsMark idPrefix="site-footer" className="size-9" />
                         </span>
                         <span>
                             <span className="block text-sm font-bold tracking-[0.16em] text-ink">EQMS</span>

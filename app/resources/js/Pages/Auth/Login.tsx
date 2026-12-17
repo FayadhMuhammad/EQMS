@@ -51,7 +51,7 @@ export default function Login() {
                 <div className="mx-auto w-full max-w-xs">
                     <header className="mb-4 text-center">
                         <div className="mb-3 flex justify-center" aria-hidden="true">
-                            <EqmsMark className="size-9" />
+                            <EqmsMark idPrefix="login" className="size-9" />
                         </div>
                         <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
                             {t('Welcome back')}
@@ -234,7 +234,7 @@ export default function Login() {
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4">
                     <path d="M12.5 4.5 7 10l5.5 5.5M7.5 10H17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                {t('Back to landing page')}
+                {t('Back to Home')}
             </Link>
         </main>
     );

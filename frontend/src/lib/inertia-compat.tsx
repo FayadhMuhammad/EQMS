@@ -11,7 +11,10 @@ import {
     useRef,
     useState,
     type ComponentProps,
+    type FocusEvent as ReactFocusEvent,
     type FormEvent,
+    type MouseEvent,
+    type PointerEvent as ReactPointerEvent,
 } from 'react';
 
 export type InertiaPageData = {
@@ -23,6 +26,7 @@ export type InertiaPageData = {
 
 const PageContext = createContext<InertiaPageData | null>(null);
 const pageUpdateEvent = 'eqms:inertia-page-update';
+let activePageVersion: string | null | undefined;
 
 export function InertiaPageProvider({
     page,
@@ -32,15 +36,47 @@ export function InertiaPageProvider({
     children: React.ReactNode;
 }) {
     const [currentPage, setCurrentPage] = useState(page);
+    const currentPageRef = useRef(page);
 
     useEffect(() => {
+        activePageVersion = page.version;
+        cacheInertiaPage(page);
         const updatePage = (event: Event) => {
             const nextPage = (event as CustomEvent<InertiaPageData>).detail;
-            if (nextPage?.component && nextPage.props) setCurrentPage(nextPage);
+            if (nextPage?.component && nextPage.props) {
+                currentPageRef.current = nextPage;
+                activePageVersion = nextPage.version;
+                cacheInertiaPage(nextPage);
+                setCurrentPage(nextPage);
+            }
+        };
+        const restorePage = () => {
+            const activePageUrl = new URL(currentPageRef.current.url, window.location.origin);
+            if (
+                activePageUrl.pathname === window.location.pathname
+                && activePageUrl.search === window.location.search
+            ) return;
+
+            void visit(
+                'GET',
+                `${window.location.pathname}${window.location.search}`,
+                {},
+                {
+                    preserveState: true,
+                    replace: true,
+                    version: currentPageRef.current.version,
+                    updateHistory: false,
+                    scrollToTop: false,
+                },
+            );
         };
 
         window.addEventListener(pageUpdateEvent, updatePage);
-        return () => window.removeEventListener(pageUpdateEvent, updatePage);
+        window.addEventListener('popstate', restorePage);
+        return () => {
+            window.removeEventListener(pageUpdateEvent, updatePage);
+            window.removeEventListener('popstate', restorePage);
+        };
     }, []);
 
     return <PageContext.Provider value={currentPage}>{children}</PageContext.Provider>;
@@ -59,8 +95,78 @@ type InertiaLinkProps = Omit<ComponentProps<typeof Link>, 'href'> & {
 };
 
 export function InertiaLink(props: InertiaLinkProps) {
-    const { preserveScroll, preserveState: _preserveState, ...linkProps } = props;
-    return <Link {...linkProps} scroll={preserveScroll ? false : linkProps.scroll} />;
+    const {
+        preserveScroll,
+        preserveState: _preserveState,
+        onClick,
+        onFocus,
+        onPointerEnter,
+        ...linkProps
+    } = props;
+    const page = useContext(PageContext);
+    const prefetchRoute = () => {
+        if (!page) return;
+        const destination = new URL(linkProps.href, window.location.href);
+        if (
+            destination.origin !== window.location.origin
+            || (destination.pathname === window.location.pathname
+                && destination.search === window.location.search)
+        ) return;
+        prefetchInertiaPage(`${destination.pathname}${destination.search}`, page.version);
+    };
+    const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+        onClick?.(event);
+        if (
+            event.defaultPrevented
+            || !page
+            || event.button !== 0
+            || event.metaKey
+            || event.ctrlKey
+            || event.shiftKey
+            || event.altKey
+            || (linkProps.target && linkProps.target !== '_self')
+            || linkProps.download !== undefined
+        ) return;
+
+        const destination = new URL(linkProps.href, window.location.href);
+        if (destination.origin !== window.location.origin) return;
+        const samePage = (
+            destination.pathname === window.location.pathname
+            && destination.search === window.location.search
+        );
+        if (samePage && destination.hash) return;
+        if (samePage) {
+            event.preventDefault();
+            return;
+        }
+
+        event.preventDefault();
+        void visit('GET', `${destination.pathname}${destination.search}${destination.hash}`, {}, {
+            preserveScroll: preserveScroll || linkProps.scroll === false,
+            preserveState: true,
+            replace: linkProps.replace,
+            version: page.version,
+        });
+    };
+    const handleFocus = (event: ReactFocusEvent<HTMLAnchorElement>) => {
+        onFocus?.(event);
+        if (!event.defaultPrevented) prefetchRoute();
+    };
+    const handlePointerEnter = (event: ReactPointerEvent<HTMLAnchorElement>) => {
+        onPointerEnter?.(event);
+        if (!event.defaultPrevented && event.pointerType !== 'touch') prefetchRoute();
+    };
+
+    return (
+        <Link
+            {...linkProps}
+            prefetch={page ? false : linkProps.prefetch}
+            scroll={preserveScroll ? false : linkProps.scroll}
+            onClick={handleClick}
+            onFocus={handleFocus}
+            onPointerEnter={handlePointerEnter}
+        />
+    );
 }
 
 export { InertiaLink as Link };
@@ -77,7 +183,30 @@ type RouterOptions = VisitOptions & {
     preserveState?: boolean;
     preserveScroll?: boolean;
     replace?: boolean;
+    version?: string | null;
+    updateHistory?: boolean;
+    scrollToTop?: boolean;
 };
+
+type InertiaResponseBody = {
+    redirectTo?: string | null;
+    component?: string;
+    props?: Record<string, unknown>;
+    url?: string;
+    version?: string | null;
+    message?: string;
+    errors?: Record<string, string[]>;
+};
+
+type InertiaPageRequest = {
+    ok: boolean;
+    body: InertiaResponseBody;
+};
+
+const pageRequestCache = new Map<string, {
+    expiresAt: number;
+    request: Promise<InertiaPageRequest>;
+}>();
 
 type FormDataState = object;
 
@@ -116,6 +245,80 @@ function toQueryString(data: FormDataState): string {
         }
     });
     return query.toString();
+}
+
+function pageRequestKey(url: string, version: string | null): string {
+    const requestUrl = new URL(url, window.location.href);
+    requestUrl.hash = '';
+    return `${requestUrl.pathname}${requestUrl.search}\u0000${version ?? ''}`;
+}
+
+async function requestInertiaPage(url: string, version: string | null): Promise<InertiaPageRequest> {
+    const requestUrl = new URL(url, window.location.href);
+    requestUrl.hash = '';
+    const response = await fetch(`/api/laravel${requestUrl.pathname}${requestUrl.search}`, {
+        headers: {
+            Accept: 'application/json',
+            'X-Inertia': 'true',
+            'X-Inertia-Version': version ?? '',
+            'X-EQMS-Next-Page': '1',
+        },
+        cache: 'no-store',
+    });
+    const body = await readJson<InertiaResponseBody>(response, `loading ${requestUrl.pathname}`);
+    return { ok: response.ok, body };
+}
+
+function getInertiaPageRequest(url: string, version: string | null): Promise<InertiaPageRequest> {
+    const key = pageRequestKey(url, version);
+    const cached = pageRequestCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return cached.request;
+    if (cached) pageRequestCache.delete(key);
+
+    const entry = {
+        expiresAt: Date.now() + 15_000,
+        request: requestInertiaPage(url, version),
+    };
+    pageRequestCache.set(key, entry);
+    void entry.request.then(
+        (result) => {
+            if (
+                !result.ok
+                || result.body.redirectTo
+                || !result.body.component
+                || !result.body.props
+            ) {
+                if (pageRequestCache.get(key) === entry) pageRequestCache.delete(key);
+            }
+        },
+        () => {
+            if (pageRequestCache.get(key) === entry) pageRequestCache.delete(key);
+        },
+    );
+    while (pageRequestCache.size > 12) {
+        const oldestKey = pageRequestCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        pageRequestCache.delete(oldestKey);
+    }
+    return entry.request;
+}
+
+function prefetchInertiaPage(url: string, version: string | null): void {
+    void getInertiaPageRequest(url, version);
+}
+
+function cacheInertiaPage(page: InertiaPageData): void {
+    if (!page.component || !page.props) return;
+    const key = pageRequestKey(page.url, page.version);
+    pageRequestCache.set(key, {
+        expiresAt: Date.now() + 15_000,
+        request: Promise.resolve({ ok: true, body: page }),
+    });
+    while (pageRequestCache.size > 12) {
+        const oldestKey = pageRequestCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        pageRequestCache.delete(oldestKey);
+    }
 }
 
 type LaravelBootstrap = {
@@ -159,11 +362,19 @@ async function visit(
     const scrollPosition = options.preserveScroll && typeof window !== 'undefined'
         ? { x: window.scrollX, y: window.scrollY }
         : null;
+    if (method !== 'GET') pageRequestCache.clear();
     options.onStart?.();
     try {
         const headers: Record<string, string> = { Accept: 'application/json' };
         const request: RequestInit = { method, headers, cache: 'no-store' };
-        const bootstrap = await getLaravelBootstrap();
+        const version = options.version !== undefined
+            ? options.version
+            : method === 'GET'
+                ? activePageVersion
+                : undefined;
+        const bootstrap = method === 'GET' && version !== undefined
+            ? { token: '', version }
+            : await getLaravelBootstrap();
         if (method === 'GET') {
             const query = toQueryString(data);
             if (query) url = `${url}${url.includes('?') ? '&' : '?'}${query}`;
@@ -181,17 +392,14 @@ async function visit(
             }
         }
 
-        const response = await fetch(`/api/laravel${url}`, request);
-        const body = await readJson<{
-            redirectTo?: string | null;
-            component?: string;
-            props?: Record<string, unknown>;
-            url?: string;
-            version?: string | null;
-            message?: string;
-            errors?: Record<string, string[]>;
-        }>(response, `submitting ${method} ${url}`);
-        if (!response.ok) {
+        const result = method === 'GET'
+            ? await getInertiaPageRequest(url, bootstrap.version)
+            : await fetch(`/api/laravel${url}`, request).then(async (response) => ({
+                ok: response.ok,
+                body: await readJson<InertiaResponseBody>(response, `submitting ${method} ${url}`),
+            }));
+        const body = result.body;
+        if (!result.ok) {
             const errors = Object.fromEntries(
                 Object.entries(body.errors ?? {}).map(([key, messages]) => [
                     key,
@@ -220,8 +428,11 @@ async function visit(
                         version: body.version ?? null,
                     } satisfies InertiaPageData,
                 }));
-                window.history[options.replace ? 'replaceState' : 'pushState']({}, '', url);
+                if (options.updateHistory !== false) {
+                    window.history[options.replace ? 'replaceState' : 'pushState']({}, '', url);
+                }
                 if (scrollPosition) window.requestAnimationFrame(() => window.scrollTo(scrollPosition.x, scrollPosition.y));
+                else if (options.scrollToTop !== false) window.requestAnimationFrame(() => window.scrollTo(0, 0));
             } else {
                 window.location.assign(url);
             }

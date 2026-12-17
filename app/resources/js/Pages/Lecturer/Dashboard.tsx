@@ -20,7 +20,6 @@ interface PageProps {
     auth: { user: { name: string } | null };
     summary: {
         activeAssignments: number;
-        dueSoon: number;
         submitted: number;
         completed: number;
         questions: number;
@@ -63,8 +62,8 @@ export default function Dashboard() {
         <main className="workspace-page min-h-dvh flex-1 bg-background text-ink">
             <LecturerNavigation />
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
-                <header className="relative isolate overflow-hidden rounded-[1.75rem] bg-navy p-6 text-white shadow-[var(--surface-shadow)] sm:p-8 lg:p-10">
-                    <div className="relative flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
+                <header className="eqms-lecturer-dashboard-hero relative isolate overflow-hidden rounded-[1.75rem] bg-navy p-6 text-white shadow-[var(--surface-shadow)] sm:p-8 lg:p-10">
+                    <div className="relative">
                         <div className="max-w-2xl">
                             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
                                 Welcome back, {auth.user?.name ?? 'Lecturer'}
@@ -72,19 +71,6 @@ export default function Dashboard() {
                             <p className="mt-3 max-w-xl text-sm leading-6 text-white/75 sm:text-base">
                                 Here’s your current workload and upcoming deadlines.
                             </p>
-                        </div>
-                        <div className="flex max-w-sm items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary text-xl font-bold text-primary-foreground">
-                                {summary.dueSoon}
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold">Due this week</p>
-                                <p className="mt-1 text-sm leading-5 text-white/75">
-                                    {summary.dueSoon === 0
-                                        ? 'No deadlines in the next 7 days.'
-                                        : `${summary.dueSoon} active ${summary.dueSoon === 1 ? 'assignment' : 'assignments'} due within 7 days.`}
-                                </p>
-                            </div>
                         </div>
                     </div>
                 </header>
@@ -97,7 +83,7 @@ export default function Dashboard() {
                         {workspaceStats.map((stat, index) => (
                             <div
                                 key={stat.key}
-                                className={`min-w-0 border-l-2 pl-3 ${index === 0 ? 'border-primary' : 'border-border'}`}
+                                className={`min-w-0 pl-3 ${index === 0 ? '' : 'border-l-2 border-border'}`}
                             >
                                 <p className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{summary[stat.key]}</p>
                                 <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-text">{stat.label}</p>
@@ -152,10 +138,9 @@ export default function Dashboard() {
                                         {visibleAssignments.map((assignment) => (
                                             <article
                                                 key={assignment.id}
-                                                className="group relative overflow-hidden rounded-2xl border border-border bg-background p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:p-5"
+                                                className="overflow-hidden rounded-2xl border border-border bg-background p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:p-5"
                                             >
-                                                <span aria-hidden="true" className="absolute inset-y-4 left-0 w-1 rounded-full bg-primary/70 transition-colors group-hover:bg-primary" />
-                                                <div className="flex flex-wrap items-start justify-between gap-3 pl-2">
+                                                <div className="flex flex-wrap items-start justify-between gap-3">
                                                     <div className="min-w-0">
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <span className="text-xs font-semibold uppercase tracking-wide text-primary">{assignment.courseCode ?? 'Course'}</span>
@@ -164,7 +149,7 @@ export default function Dashboard() {
                                                         {assignment.courseTitle && <p className="mt-1 text-sm text-muted-text">{assignment.courseTitle}</p>}
                                                     </div>
                                                 </div>
-                                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 pl-2">
+                                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                                                     <p className="inline-flex items-center gap-2 text-sm text-muted-text">
                                                         <span aria-hidden="true" className="text-primary">◷</span>
                                                         {assignment.dueAt ? `Due ${assignment.dueAt}` : 'No due date'}
@@ -180,7 +165,7 @@ export default function Dashboard() {
                                                     )}
                                                 </div>
                                                 {assignment.instructions?.trim() && (
-                                                    <details className="mt-3 ml-2 border-t border-border pt-3">
+                                                    <details className="mt-3 border-t border-border pt-3">
                                                         <summary className="cursor-pointer text-sm font-medium text-primary">Instructions</summary>
                                                         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-text">{assignment.instructions}</p>
                                                     </details>

@@ -64,6 +64,11 @@ class ModeratorPaperReviewTest extends TestCase
         ));
         $questionPage = json_decode($questionPageJson[1], true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame([], $questionPage['props']['reviewCases']);
+        $this->assertSame(1, $questionPage['props']['workspaceNotifications']['count']);
+        $this->assertSame(
+            '/moderator/paper-reviews',
+            $questionPage['props']['workspaceNotifications']['items'][0]['href'],
+        );
 
         $paperReviewPage = $this->actingAs($moderator)
             ->get(route('moderator.paper-reviews.index'))

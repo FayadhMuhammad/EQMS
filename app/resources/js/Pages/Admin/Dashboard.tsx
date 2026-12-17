@@ -388,7 +388,7 @@ export default function Dashboard() {
                                     </div>
                                     {template.versions.length > 0 ? (
                                         <ol className="mt-3 grid gap-2 sm:grid-cols-2">
-                                            {template.versions.map((version) => (
+                                            {template.versions.slice(0, 4).map((version) => (
                                                 <li key={version.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3.5 py-3">
                                                     <div className="min-w-0">
                                                         <div className="flex flex-wrap items-center gap-2">

@@ -188,6 +188,29 @@ class AdminDashboardTest extends TestCase
         $this->assertDatabaseCount('template_versions', 0);
     }
 
+    public function test_admin_notifications_only_include_moderator_accounts_waiting_for_approval(): void
+    {
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $pendingModerator = User::create([
+            'name' => 'Pending Moderator',
+            'email' => 'pending.moderator@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'pending_activation',
+        ]);
+        RoleAssignment::create(['user_id' => $pendingModerator->id, 'role_id' => $moderatorRole->id]);
+
+        $this->createUser('active moderator', 'active.moderator@example.edu', $moderatorRole->id);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('workspaceNotifications.count', 1)
+                ->has('workspaceNotifications.items', 1)
+                ->where('workspaceNotifications.items.0.id', 'moderator-'.$pendingModerator->id)
+                ->where('workspaceNotifications.items.0.href', '/admin/dashboard'));
+    }
+
     private function createUser(string $name, string $email, int $roleId): User
     {
         $user = User::create([
