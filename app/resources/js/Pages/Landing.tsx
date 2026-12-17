@@ -167,8 +167,8 @@ export default function Landing() {
                     </Link>
                     <nav aria-label={t('Main navigation')} className="landing-nav-links">
                         <ThemeToggle />
-                        <a href="#overview">{t('About EQMS')}</a>
-                        <a href="#features">{t('How it works')}</a>
+                        <a href="#overview" className="landing-nav-desktop-link">{t('About EQMS')}</a>
+                        <a href="#features" className="landing-nav-desktop-link">{t('How it works')}</a>
                         <Button asChild size="sm" className="landing-nav-sign-in">
                             <Link href="/login" prefetch>{t('Sign in')}</Link>
                         </Button>
