@@ -912,31 +912,10 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 .eqms-loading-orbit {
     position: absolute;
     inset: 0.3rem;
-    border: 1px solid rgb(var(--primary-rgb) / 0.24);
-    border-top-color: var(--gold);
+    border: 1px solid rgb(var(--primary-rgb) / 0.18);
+    border-top-color: rgb(var(--primary-rgb) / 0.48);
     border-radius: 50%;
-    animation: eqms-loading-orbit 4.5s linear infinite;
-}
-
-.eqms-loading-orbit::after {
-    position: absolute;
-    top: 0.7rem;
-    right: 0.75rem;
-    width: 0.42rem;
-    height: 0.42rem;
-    border-radius: 50%;
-    background: var(--gold);
-    box-shadow: 0 0 0.7rem rgb(254 198 39 / 0.55);
-    content: "";
-}
-
-.eqms-loading-orbit-inner {
-    inset: 1.05rem;
-    border-style: dashed;
-    border-color: rgb(var(--primary-rgb) / 0.18);
-    border-right-color: transparent;
-    animation-duration: 7s;
-    animation-direction: reverse;
+    animation: eqms-loading-orbit 8s linear infinite;
 }
 
 .eqms-loading-mark-flip {
@@ -964,22 +943,28 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 
 .eqms-loading-wordmark span {
     display: inline-block;
-    opacity: 0;
-    animation: eqms-loading-letter 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.eqms-loading-wordmark span:nth-child(2) {
     color: var(--primary);
-    animation-delay: 130ms;
-}
-
-.eqms-loading-wordmark span:nth-child(3) {
-    animation-delay: 230ms;
-}
-
-.eqms-loading-wordmark span:nth-child(4) {
-    color: var(--gold);
-    animation-delay: 330ms;
+    background-image: linear-gradient(
+        90deg,
+        var(--primary) 0%,
+        var(--primary) 35%,
+        #365ecb 40%,
+        #695fd1 45%,
+        #6f73da 50%,
+        #4d8fe0 55%,
+        #38a0d4 60%,
+        var(--primary) 65%,
+        var(--primary) 100%
+    );
+    background-position: 100% 50%;
+    background-size: 300% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    opacity: 0;
+    animation:
+        eqms-loading-letter 500ms cubic-bezier(0.16, 1, 0.3, 1) both,
+        eqms-loading-wordmark-sweep 3.2s ease-in-out 500ms infinite;
 }
 
 .eqms-loading-progress {
@@ -1050,6 +1035,18 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     }
 }
 
+@keyframes eqms-loading-wordmark-sweep {
+    0%,
+    12% {
+        background-position: 100% 50%;
+    }
+
+    88%,
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
 @keyframes eqms-loading-sweep {
     from {
         transform: translateX(-120%);
@@ -1090,6 +1087,8 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     .eqms-loading-wordmark span {
         opacity: 1;
         transform: none;
+        background-image: none;
+        -webkit-text-fill-color: var(--primary);
     }
 
     .eqms-loading-progress span {
@@ -1905,6 +1904,7 @@ main {
     margin: 1rem 0 0;
     color: rgb(255 255 255 / 0.94);
     font-size: clamp(1rem, 1.3vw, 1.125rem);
+    font-weight: 500;
     line-height: 1.75;
     text-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
 }
@@ -1919,6 +1919,9 @@ main {
 }
 
 .landing-primary-action {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     width: 12rem;
     min-height: 3rem;
     height: 3rem;
@@ -1931,6 +1934,63 @@ main {
     font-weight: 700;
     box-shadow: var(--surface-shadow);
     transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.landing-primary-action::after {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    left: -140%;
+    width: 140%;
+    background: linear-gradient(
+        90deg,
+        var(--primary) 0%,
+        #365ecb 12%,
+        #695fd1 30%,
+        #6f73da 49%,
+        #4d8fe0 68%,
+        #38a0d4 84%,
+        var(--primary) 100%
+    );
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(0);
+    animation: landing-primary-action-gradient-sweep 8s ease-in-out infinite;
+}
+
+.landing-primary-action-label {
+    position: relative;
+    z-index: 1;
+}
+
+@keyframes landing-primary-action-gradient-sweep {
+    0%,
+    62% {
+        opacity: 0;
+        transform: translateX(0);
+    }
+
+    68% {
+        opacity: 0.88;
+        transform: translateX(0);
+    }
+
+    92% {
+        opacity: 0.88;
+        transform: translateX(130%);
+    }
+
+    96% {
+        opacity: 0.88;
+        transform: translateX(170%);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateX(175%);
+    }
 }
 
 .landing-primary-action:hover {
@@ -3036,8 +3096,14 @@ header.sticky button[data-slot="button"]:hover {
     .landing-nav,
     .landing-brand,
     .landing-nav-links a,
+    .landing-primary-action,
     .site-footer-link {
         transition: none;
+    }
+
+    .landing-primary-action::after {
+        animation: none;
+        opacity: 0;
     }
 
     .landing-nav:hover,

@@ -6,16 +6,12 @@ export default function Loading() {
             <div className="eqms-loading-content" aria-hidden="true">
                 <div className="eqms-loading-mark-stage" aria-hidden="true">
                     <span className="eqms-loading-orbit" />
-                    <span className="eqms-loading-orbit eqms-loading-orbit-inner" />
                     <span className="eqms-loading-mark-flip">
                         <EqmsMark idPrefix="next-loading" className="eqms-loading-mark" />
                     </span>
                 </div>
                 <div className="eqms-loading-wordmark" aria-hidden="true">
-                    <span>E</span>
-                    <span>Q</span>
-                    <span>M</span>
-                    <span>S</span>
+                    <span>EQMS</span>
                 </div>
                 <div className="eqms-loading-progress" aria-hidden="true">
                     <span />

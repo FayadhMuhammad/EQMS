@@ -187,7 +187,9 @@ export default function Landing() {
                     </p>
                     <div className="landing-hero-actions">
                         <Button asChild size="lg" className="landing-primary-action">
-                            <Link href="/register" prefetch>{t('Sign up')}</Link>
+                            <Link href="/register" prefetch>
+                                <span className="landing-primary-action-label">{t('Get Started')}</span>
+                            </Link>
                         </Button>
                         <a className="landing-secondary-action" href="#features">
                             {t('Explore')}
@@ -251,7 +253,7 @@ export default function Landing() {
 
             <section id="features" className="landing-features" aria-labelledby="features-title">
                 <div className="landing-features-heading">
-                    <h2 id="features-title" data-scroll-reveal>{t('Assessment, organised.')}</h2>
+                    <h2 id="features-title" data-scroll-reveal>{t('Better papers start here!')}</h2>
                     <p data-scroll-reveal>{t('Course context, questions, and examination papers in one academic workspace.')}</p>
                     <figure className="landing-features-photo" data-scroll-reveal>
                         <img
