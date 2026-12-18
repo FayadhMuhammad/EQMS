@@ -1656,6 +1656,15 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     .eqms-topbar-page {
         display: none;
     }
+    .eqms-notifications-panel {
+        position: fixed;
+        top: calc(5rem + env(safe-area-inset-top));
+        right: max(0.75rem, env(safe-area-inset-right));
+        width: min(18rem, calc(100vw - 1.5rem));
+        max-height: calc(100dvh - 6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
     .eqms-topbar-user {
         gap: 0.4rem;
     }
