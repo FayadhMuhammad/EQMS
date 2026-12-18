@@ -22,11 +22,15 @@ function updateCardTilt(event: ReactPointerEvent<HTMLElement>): void {
 
     currentTarget.style.setProperty('--landing-card-tilt-x', `${((0.5 - y) * maxTilt).toFixed(2)}deg`);
     currentTarget.style.setProperty('--landing-card-tilt-y', `${((x - 0.5) * maxTilt).toFixed(2)}deg`);
+    currentTarget.style.setProperty('--landing-card-pointer-x', `${(x * 100).toFixed(1)}%`);
+    currentTarget.style.setProperty('--landing-card-pointer-y', `${(y * 100).toFixed(1)}%`);
 }
 
 function resetCardTilt(event: ReactPointerEvent<HTMLElement>): void {
     event.currentTarget.style.removeProperty('--landing-card-tilt-x');
     event.currentTarget.style.removeProperty('--landing-card-tilt-y');
+    event.currentTarget.style.removeProperty('--landing-card-pointer-x');
+    event.currentTarget.style.removeProperty('--landing-card-pointer-y');
 }
 
 export default function Landing() {
@@ -260,7 +264,7 @@ export default function Landing() {
 
             <section id="features" className="landing-features" aria-labelledby="features-title">
                 <div className="landing-features-heading">
-                    <h2 id="features-title" data-scroll-reveal>{t('Better papers start here!')}</h2>
+                    <h2 id="features-title" data-scroll-reveal>{t('Prepare exam better here!')}</h2>
                     <p data-scroll-reveal>{t('Course context, questions, and examination papers in one academic workspace.')}</p>
                     <figure className="landing-features-photo" data-scroll-reveal>
                         <img

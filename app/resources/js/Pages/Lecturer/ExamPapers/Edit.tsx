@@ -504,12 +504,12 @@ export default function Edit() {
             <LecturerNavigation />
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                 <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
-                    <div className="relative min-w-0 pl-12 sm:pl-0">
+                    <div className="min-w-0 pl-12 sm:pl-0">
                         <Link
                             href="/lecturer/exam-papers"
                             aria-label="Back to exam papers"
                             title="Back"
-                            className="absolute left-0 top-0 inline-flex size-11 items-center justify-center text-muted-text transition-colors hover:text-primary sm:-left-7 sm:size-7"
+                            className="-ml-5 mb-1 flex size-11 items-center justify-center text-muted-text transition-colors hover:text-primary sm:-ml-3 sm:size-7"
                         >
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 sm:size-4">
                                 <path d="m15 18-6-6 6-6M9 12h11" />
@@ -527,7 +527,7 @@ export default function Edit() {
                         {(state.details.semesterName || state.details.session) && (
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                                 {state.details.semesterName && (
-                                    <span className="inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-base font-semibold tracking-wide text-ink">
+                                    <span className="inline-flex items-center rounded-md border border-primary/20 bg-primary-tint px-3 py-1.5 text-base font-semibold tracking-wide text-primary">
                                         {selectedSemesterLabel ?? state.details.semesterName}
                                     </span>
                                 )}
@@ -536,7 +536,7 @@ export default function Edit() {
                         )}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" disabled={saving || !dirty} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
+                        <Button type="button" variant="outline" disabled={saving || !dirty || !state.details.courseId} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
                         <form
                             onSubmit={generatePaper}
                         >
@@ -649,7 +649,8 @@ export default function Edit() {
                             <h2 className="text-base font-semibold text-ink">Paper details</h2>
                             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                 <Field label="Course" id="paper-course">
-                                    <SelectField id="paper-course" className="h-10" value={state.details.courseId} disabled={questionCount > 0 || Boolean(assignment)} onChange={(event) => updateDetails('courseId', event.target.value)}>
+                                    <SelectField id="paper-course" className="h-10" value={state.details.courseId} required disabled={questionCount > 0 || Boolean(assignment)} onChange={(event) => updateDetails('courseId', event.target.value)}>
+                                        <option value="">Select a course</option>
                                         {courses.map((item) => <option key={item.id} value={item.id}>{item.code} {item.title}</option>)}
                                     </SelectField>
                                     {(questionCount > 0 || assignment) && <p className="mt-1 text-xs text-muted-text">{assignment ? 'Course is fixed by this assignment.' : 'Course is locked after adding questions.'}</p>}
@@ -1052,7 +1053,7 @@ export default function Edit() {
                                 <h2 id="generated-paper-title" className="font-semibold text-ink">Examination paper preview</h2>
                                 <p className="text-sm text-muted-text">
                                     {state.details.semesterName && (
-                                        <span className="mr-2 inline-flex items-center rounded-md border border-border bg-background px-2.5 py-1 text-sm font-semibold tracking-wide text-ink">
+                                        <span className="mr-2 inline-flex items-center rounded-md border border-primary/20 bg-primary-tint px-2.5 py-1 text-sm font-semibold tracking-wide text-primary">
                                             {selectedSemesterLabel ?? state.details.semesterName}
                                         </span>
                                     )}

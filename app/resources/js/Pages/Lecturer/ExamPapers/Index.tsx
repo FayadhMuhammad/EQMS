@@ -133,7 +133,7 @@ export default function Index() {
                                         {(paper.semesterName || paper.session) && (
                                             <div className="mt-2 flex flex-wrap items-center gap-2">
                                                 {(paper.generatedSemesterName || paper.semesterName) && (
-                                                    <span className="inline-flex items-center rounded-md border border-border bg-background px-2.5 py-1 text-sm font-semibold tracking-wide text-ink">
+                                                    <span className="inline-flex items-center rounded-md border border-primary/20 bg-primary-tint px-2.5 py-1 text-sm font-semibold tracking-wide text-primary">
                                                         {paper.generatedSemesterName || paper.semesterName}
                                                     </span>
                                                 )}
@@ -160,7 +160,7 @@ export default function Index() {
                                         {paper.canSubmitForReview && (
                                             <Button
                                                 type="button"
-                                                variant="outline"
+                                                variant="default"
                                                 size="sm"
                                                 onClick={() => router.post(`/lecturer/exam-papers/${paper.id}/submit-for-review`, {}, { preserveScroll: true })}
                                             >

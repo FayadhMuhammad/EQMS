@@ -87,12 +87,8 @@ class LecturerExamPaperPdfTest extends TestCase
                 ->has('templates', 1)
                 ->where('templates.0.id', $template->id)
                 ->where('templates.0.isCurrent', true)
-                ->has('pickerQuestions', 2)
-                ->where('pickerQuestions', fn ($questions): bool => $questions
-                    ->pluck('questionTypeLabel')
-                    ->sort()
-                    ->values()
-                    ->all() === ['Multiple Choice', 'Structured Question']));
+                ->where('initialState.details.courseId', '')
+                ->has('pickerQuestions', 0));
 
         $response = $this->actingAs($lecturer)
             ->post(route('lecturer.exam-papers.store'), [

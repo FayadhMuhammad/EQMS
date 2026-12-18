@@ -146,20 +146,7 @@ class LecturerExamPaperController extends Controller
             abort_if($courses->isEmpty(), 404);
         }
         $templates = $this->templates($templateService);
-        $defaultCourseId = $assignment?->course_id ?? Question::query()
-            ->where('author_id', $request->user()->id)
-            ->where('status', '!=', 'deleted')
-            ->whereNotNull('current_revision_id')
-            ->whereIn('course_id', $courses->pluck('id'))
-            ->orderBy('course_id')
-            ->value('course_id');
-        $defaultCourseId ??= Question::query()
-            ->readableBy($request->user())
-            ->whereNotNull('current_revision_id')
-            ->whereIn('course_id', $courses->pluck('id'))
-            ->orderBy('course_id')
-            ->value('course_id') ?? $courses->first()['id'] ?? null;
-        $defaultCourseId = $defaultCourseId === null ? '' : (int) $defaultCourseId;
+        $defaultCourseId = $assignment ? (int) $assignment->course_id : '';
 
         return Inertia::render('Lecturer/ExamPapers/Edit', [
             'paper' => null,
@@ -187,7 +174,7 @@ class LecturerExamPaperController extends Controller
             ],
             'courses' => $courses,
             'templates' => $templates,
-            'pickerQuestions' => $this->pickerQuestions($request, (int) $defaultCourseId),
+            'pickerQuestions' => $defaultCourseId === '' ? [] : $this->pickerQuestions($request, (int) $defaultCourseId),
             'csrfToken' => $request->session()->token(),
         ]);
     }

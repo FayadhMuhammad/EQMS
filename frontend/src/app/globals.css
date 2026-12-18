@@ -62,8 +62,8 @@
     --on-navy: #ffffff;
     --muted-text: #555555;
     --background: #e3eaf0;
-    --surface: #e3eaf0;
-    --border: #d4dde6;
+    --surface: #f1f5f9;
+    --border: #c6d1de;
     --input-border: #7f8c9b;
     --danger: #b3261e;
     --danger-bg: #fdecea;
@@ -145,8 +145,8 @@
     --ink-rgb: 237 240 245;
     --muted-text: #a7b0bc;
     --background: #1b222c;
-    --surface: #1b222c;
-    --border: #2a323e;
+    --surface: #252f3b;
+    --border: #394655;
     --input-border: #586373;
     --danger: #ff8a80;
     --danger-bg: #3a2026;
@@ -351,7 +351,7 @@ body {
     .auth-page [class*="rounded-"][class*="border"][class*="bg-surface"]:not(button, a, input, select, textarea, .paper-document, .paper-document *, .no-card-lift, .no-card-lift *):hover,
     .landing-page [class*="rounded-"][class*="border"][class*="bg-surface"]:not(button, a, input, select, textarea, .paper-document, .paper-document *, .no-card-lift, .no-card-lift *):hover {
         transform: translateY(-2px);
-        border-color: transparent;
+        border-color: var(--border);
         box-shadow: var(--surface-relief-shadow-hover);
     }
 }
@@ -369,7 +369,7 @@ body {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .dashboard-paper-status-card:hover {
         transform: translateY(-2px);
-        border-color: transparent;
+        border-color: var(--border);
         box-shadow: var(--surface-relief-shadow-hover);
     }
 }
@@ -1632,6 +1632,10 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 }
 
 @media (max-width: 767px) {
+    html {
+        touch-action: manipulation;
+    }
+
     main:has(.eqms-sidebar) { padding-left: 0; padding-top: 5rem; }
     main:has(.eqms-sidebar-collapsed) { padding-left: 0; }
     .eqms-topbar {
@@ -1650,8 +1654,7 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
         display: grid;
     }
     .eqms-topbar-page {
-        flex: 1;
-        min-width: 0;
+        display: none;
     }
     .eqms-topbar-user {
         gap: 0.4rem;
@@ -2505,9 +2508,9 @@ main {
     overflow: hidden;
     margin: 2rem 0 0;
     aspect-ratio: 4 / 3;
-    border: 1px solid transparent;
+    border: 1px solid var(--border);
     border-radius: 1rem;
-    background: var(--landing-neuro-surface);
+    background: var(--surface);
     box-shadow: var(--surface-relief-shadow);
     transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
@@ -2571,7 +2574,7 @@ main {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .landing-features-photo:hover {
         transform: translateY(-4px);
-        border-color: transparent;
+        border-color: var(--border);
         box-shadow: var(--surface-relief-shadow-hover);
     }
 
@@ -2589,6 +2592,7 @@ main {
 
 .landing-capabilities article {
     position: relative;
+    isolation: isolate;
     display: flex;
     min-width: 0;
     min-height: 8.5rem;
@@ -2596,23 +2600,28 @@ main {
     justify-content: center;
     overflow: hidden;
     padding: 1.6rem;
-    border: 1px solid transparent;
+    border: 1px solid var(--border);
     border-radius: 0.85rem;
-    background: var(--landing-neuro-surface);
+    background: var(--surface);
     box-shadow: var(--surface-relief-shadow);
     transform-style: preserve-3d;
-    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 220ms ease, box-shadow 220ms ease;
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease;
 }
 
 .landing-capabilities article::before {
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 3px;
-    background: var(--primary);
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        circle at var(--landing-card-pointer-x, 50%) var(--landing-card-pointer-y, 50%),
+        color-mix(in srgb, var(--primary) 12%, transparent),
+        transparent 68%
+    );
     content: "";
-    transform: scaleY(0);
-    transform-origin: top;
-    transition: transform 220ms ease;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
 }
 
 .landing-capabilities article:hover,
@@ -2622,7 +2631,6 @@ main {
         rotateX(var(--landing-card-tilt-x, 0deg))
         rotateY(var(--landing-card-tilt-y, 0deg))
         translateY(-5px);
-    border-color: transparent;
     box-shadow: var(--surface-relief-shadow-hover);
 }
 
@@ -2638,7 +2646,11 @@ main {
 
 .landing-capabilities article:hover::before,
 .landing-capabilities article:focus-within::before {
-    transform: scaleY(1);
+    opacity: 0.75;
+}
+
+.landing-capabilities article:active::before {
+    opacity: 1;
 }
 
 .landing-capabilities h3,
@@ -2726,9 +2738,9 @@ main {
     min-width: 0;
     min-height: 13rem;
     padding: 1.75rem;
-    border: 1px solid transparent;
+    border: 1px solid var(--border);
     border-radius: 0.85rem;
-    background: var(--landing-neuro-surface);
+    background: var(--surface);
     box-shadow: var(--surface-relief-shadow);
     transform-style: preserve-3d;
     transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 220ms ease, box-shadow 220ms ease;
@@ -2740,7 +2752,7 @@ main {
         rotateX(var(--landing-card-tilt-x, 0deg))
         rotateY(var(--landing-card-tilt-y, 0deg))
         translateY(-5px);
-    border-color: var(--primary);
+    border-color: color-mix(in srgb, var(--border) 80%, var(--primary) 20%);
     box-shadow: var(--surface-relief-shadow-hover);
 }
 
@@ -3095,6 +3107,12 @@ input[type="password"]::-ms-reveal {
 main :is(input, select, textarea)::placeholder {
     color: var(--muted-text);
     opacity: 1;
+}
+
+.auth-page .auth-placeholder-form input::placeholder {
+    font-size: 0.85em;
+    font-style: italic;
+    opacity: 0.68;
 }
 
 main :is(input, select, textarea):focus-visible {
@@ -3721,7 +3739,7 @@ textarea {
 }
 
 main.workspace-page.admin-dashboard-neumorphic .admin-dashboard-card[class*="rounded-"][class*="border"] {
-    border-color: transparent;
+    border-color: var(--border);
     box-shadow: var(--surface-relief-shadow);
 }
 
@@ -3732,7 +3750,7 @@ main.workspace-page.admin-dashboard-neumorphic .admin-dashboard-card[class*="rou
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     main.workspace-page.admin-dashboard-neumorphic .admin-dashboard-card[class*="rounded-"][class*="border"]:hover {
         transform: translateY(-2px);
-        border-color: transparent;
+        border-color: var(--border);
         box-shadow: var(--surface-relief-shadow-hover);
     }
 

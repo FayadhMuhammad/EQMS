@@ -88,15 +88,18 @@ export default function Register() {
                             {t('Choose a Lecturer or Moderator account for the EQMS workflow.')}
                         </p>
                     </div>
+                    <p
+                        className="relative z-10 mt-8 max-w-sm rounded-xl border border-surface/20 bg-surface/10 px-4 py-3 text-sm leading-6 text-surface/90 shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] backdrop-blur-sm"
+                        role="status"
+                    >
+                        {t('Moderator access requires administrator approval. We will email you when it is approved.')}
+                    </p>
                 </aside>
                 <section className="flex items-center justify-center px-5 py-5 sm:px-7 sm:py-6 lg:px-8 lg:py-6">
                     <div className="w-full max-w-sm">
                         <header className="mb-3">
-                            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                                {t('Account registration')}
-                            </p>
                             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-navy">
-                                {t('Create an account')}
+                                {t('Create an')} <span className="landing-intro-title-accent">{t('account')}</span>
                             </h1>
                         </header>
 
@@ -118,7 +121,7 @@ export default function Register() {
                             </div>
                         )}
 
-                        <form className="space-y-2" onSubmit={handleSubmit} noValidate>
+                        <form className="auth-placeholder-form space-y-2" onSubmit={handleSubmit} noValidate>
                             <div>
                                 <Label htmlFor="register-role" className="mb-1 block text-sm font-medium text-ink">
                                     {t('Register as')}
@@ -139,18 +142,6 @@ export default function Register() {
                                         {t(errors.role)}
                                     </p>
                                 )}
-                                <p
-                                    className={`mt-2 rounded-lg border px-3 py-2 text-xs leading-5 ${
-                                        data.role === 'moderator'
-                                            ? 'border-warning bg-warning-bg text-warning'
-                                            : 'border-border bg-background text-muted-text'
-                                    }`}
-                                    role="status"
-                                >
-                                    {data.role === 'moderator'
-                                        ? t('Moderator access requires administrator approval. We will email you when it is approved.')
-                                        : t('Lecturer accounts are available immediately after registration.')}
-                                </p>
                             </div>
                             <div>
                                 <Label
@@ -312,7 +303,7 @@ export default function Register() {
                                 ) : null}
                             </div>
 
-                            <Button type="submit" size="lg" className="mt-1 h-11 w-full text-base" disabled={processing}>
+                            <Button type="submit" size="lg" className="mt-3 h-11 w-full text-base" disabled={processing}>
                                 {processing
                                     ? data.role === 'moderator'
                                         ? t('Submitting access request...')

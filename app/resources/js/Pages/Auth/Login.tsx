@@ -59,7 +59,7 @@ export default function Login() {
                             {t('Welcome back')}
                         </h2>
                         <p className="mt-2 text-base font-medium leading-relaxed text-muted-text">
-                            {t('Sign in to continue to EQMS.')}
+                            {t('Sign in to continue to')} <span className="landing-intro-title-accent">EQMS</span>.
                         </p>
                     </header>
 
@@ -82,7 +82,7 @@ export default function Login() {
                         </div>
                     )}
 
-                    <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+                    <form className="auth-placeholder-form space-y-3" onSubmit={handleSubmit} noValidate>
                         <div>
                             <Label
                                 htmlFor="username"
