@@ -81,7 +81,7 @@ export default function Index() {
         <main className="workspace-page min-h-dvh bg-background text-ink">
             <AdminNavigation />
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                <section className="rounded-2xl bg-navy px-6 py-7 text-surface shadow-[var(--surface-shadow)] sm:px-8">
+                <section className="eqms-sidebar-surface rounded-2xl px-6 py-7 shadow-[var(--surface-shadow)] sm:px-8">
                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-surface/80">Administrator workspace</p>
                     <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Examination papers</h1>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-surface">

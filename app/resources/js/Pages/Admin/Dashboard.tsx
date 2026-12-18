@@ -247,7 +247,7 @@ export default function Dashboard() {
                         </div>
                     </article>
 
-                    <article className="admin-dashboard-card dashboard-paper-status-card rounded-2xl border border-border bg-navy p-5 text-surface shadow-[var(--surface-shadow)] sm:p-6">
+                    <article className="admin-dashboard-card dashboard-paper-status-card eqms-sidebar-surface rounded-2xl border border-border p-5 shadow-[var(--surface-shadow)] sm:p-6">
                         <div className="flex items-start justify-between gap-4">
                             <div>
                                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-surface/80">Generated</p>

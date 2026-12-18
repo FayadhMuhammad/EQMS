@@ -62,7 +62,7 @@ export default function Dashboard() {
         <main className="workspace-page min-h-dvh flex-1 bg-background text-ink">
             <LecturerNavigation />
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
-                <header className="eqms-lecturer-dashboard-hero relative isolate overflow-hidden rounded-[1.75rem] bg-navy p-6 text-white shadow-[var(--surface-shadow)] sm:p-8 lg:p-10">
+                <header className="eqms-lecturer-dashboard-hero eqms-sidebar-surface relative isolate overflow-hidden rounded-[1.75rem] p-6 shadow-[var(--surface-shadow)] sm:p-8 lg:p-10">
                     <div className="relative">
                         <div className="max-w-2xl">
                             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">

@@ -3937,3 +3937,13 @@ textarea {
             inset 0 1px 0 rgb(255 255 255 / 0.1);
     }
 }
+
+.workspace-page .eqms-sidebar-surface {
+    background: var(--sidebar-background);
+    color: var(--sidebar-text);
+}
+
+:root[data-theme="dark"] main.workspace-page .eqms-sidebar-surface {
+    background: var(--sidebar-background);
+    color: var(--sidebar-text);
+}
