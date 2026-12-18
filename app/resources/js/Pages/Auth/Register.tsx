@@ -8,6 +8,7 @@ import { PasswordVisibilityToggle } from '@/components/PasswordVisibilityToggle'
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/ui/select-field';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useLocale } from '@/components/LocaleContext';
 
 const googleRegistrationUrl = (role: string) => {
@@ -62,6 +63,7 @@ export default function Register() {
                 <div className="absolute -bottom-40 left-1/3 size-96 rounded-full bg-transparent blur-3xl" />
                 <div className="absolute inset-0  bg-[size:28px_28px] opacity-40" />
             </div>
+            <ThemeToggle className="auth-page-theme-toggle" />
             <div className="relative z-10 grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border bg-surface/90 shadow-[var(--surface-shadow)] backdrop-blur-xl md:grid-cols-[0.95fr_1.05fr]">
                 <aside className="relative isolate flex flex-col justify-between overflow-hidden px-5 py-5 text-surface sm:px-7 sm:py-6 lg:px-8 lg:py-7">
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">

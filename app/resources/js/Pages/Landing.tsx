@@ -177,10 +177,23 @@ export default function Landing() {
 
                 <div className="landing-hero-content">
                     <p className="landing-eyebrow">{t('EXAM QUESTION MANAGEMENT SYSTEM')}</p>
-                    <h1 id="landing-title">
-                        <span className="landing-hero-title-line">{t('Thoughtful questions')}</span>
+                    <h1
+                        id="landing-title"
+                        aria-label={`${t('Thoughtful questions')} ${t('Stronger assessments')}`}
+                    >
+                        <span className="landing-hero-title-line">
+                            <span className="landing-hero-title-base">{t('Thoughtful questions')}</span>
+                            <span className="landing-hero-title-gradient" aria-hidden="true">
+                                {t('Thoughtful questions')}
+                            </span>
+                        </span>
                         <br />
-                        <span className="landing-hero-title-line">{t('Stronger assessments')}</span>
+                        <span className="landing-hero-title-line">
+                            <span className="landing-hero-title-base">{t('Stronger assessments')}</span>
+                            <span className="landing-hero-title-gradient" aria-hidden="true">
+                                {t('Stronger assessments')}
+                            </span>
+                        </span>
                     </h1>
                     <p className="landing-hero-copy">
                         {t('Build course aligned questions and prepare examination papers in one academic workspace.')}

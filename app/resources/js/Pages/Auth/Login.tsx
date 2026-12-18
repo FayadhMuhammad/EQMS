@@ -8,6 +8,7 @@ import { PasswordVisibilityToggle } from '@/components/PasswordVisibilityToggle'
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLocale } from '@/components/LocaleContext';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const googleLoginUrl = process.env.NODE_ENV === 'development'
     ? 'http://127.0.0.1:3000/auth/google/redirect'
@@ -47,6 +48,7 @@ export default function Login() {
                 <div className="absolute -bottom-40 left-1/3 size-96 rounded-full bg-transparent blur-3xl" />
                 <div className="absolute inset-0  bg-[size:28px_28px] opacity-40" />
             </div>
+            <ThemeToggle className="auth-page-theme-toggle" />
             <section className="relative z-10 w-full max-w-sm rounded-3xl border border-border bg-surface/90 px-5 py-5 shadow-[var(--surface-shadow)] backdrop-blur-xl sm:px-6 sm:py-6">
                 <div className="mx-auto w-full max-w-xs">
                     <header className="mb-4 text-center">
