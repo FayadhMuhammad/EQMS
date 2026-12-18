@@ -3420,7 +3420,12 @@ header.sticky button[data-slot="button"]:hover {
     }
 
     .landing-hero h1 {
-        font-size: clamp(1.75rem, 7vw, 2.25rem);
+        font-size: clamp(1.875rem, 8vw, 2.5rem);
+    }
+
+    .landing-hero-copy {
+        font-size: clamp(0.875rem, 3.8vw, 1rem);
+        line-height: 1.55;
     }
 
     .landing-nav {
@@ -3477,8 +3482,9 @@ header.sticky button[data-slot="button"]:hover {
     }
 
     .landing-hero-content {
-        width: calc(100% - 2rem);
+        width: calc(100% - 1.5rem);
         padding-block: 3.5rem 4rem;
+        transform: translateY(-2rem);
     }
 
     .landing-hero-actions {
