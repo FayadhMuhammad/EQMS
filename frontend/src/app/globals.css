@@ -3943,7 +3943,15 @@ textarea {
     color: var(--sidebar-text);
 }
 
+.workspace-page .eqms-sidebar-surface :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--sidebar-text);
+}
+
 :root[data-theme="dark"] main.workspace-page .eqms-sidebar-surface {
     background: var(--sidebar-background);
+    color: var(--sidebar-text);
+}
+
+:root[data-theme="dark"] .workspace-page .eqms-sidebar-surface :is(h1, h2, h3, h4, h5, h6) {
     color: var(--sidebar-text);
 }
