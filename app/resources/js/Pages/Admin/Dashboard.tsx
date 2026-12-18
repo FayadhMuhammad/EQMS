@@ -103,19 +103,57 @@ export default function Dashboard() {
     const trendMax = Math.max(...analytics.generatedTrend.map((item) => item.value), 1);
     const courseMax = Math.max(...analytics.questionsByCourse.map((item) => item.value), 1);
     const paperStatusTotal = analytics.paperStatuses.reduce((total, item) => total + item.value, 0);
-    const paperStatusColors: Record<string, string> = {
-        approved: '#ffffff',
-        revision_requested: '#60a5fa',
-        rejected: '#ffffff',
-        pending: '#60a5fa',
-        pending_review: '#fec627',
-        draft: '#ffffff',
+    const knownPaperStatusColors: Record<string, string> = {
+        generated: '#60a5fa',
+        approved: '#34d399',
+        revision_requested: '#fbbf24',
+        rejected: '#f87171',
+        pending: '#a78bfa',
+        pending_review: '#fb923c',
+        draft: '#94a3b8',
     };
+    const paperStatusColors: Record<string, string> = {};
+    const usedPaperStatusColors = new Set(Object.values(knownPaperStatusColors));
+    let fallbackColorIndex = 0;
+    analytics.paperStatuses.forEach((item) => {
+        const key = item.label.toLowerCase().replace(/\s+/g, '_');
+        const knownColor = knownPaperStatusColors[key];
+        if (knownColor) {
+            paperStatusColors[key] = knownColor;
+            return;
+        }
+
+        let fallbackColor = '';
+        do {
+            const hue = (fallbackColorIndex * 137.508) % 360;
+            fallbackColor = `hsl(${hue} 68% 62%)`;
+            fallbackColorIndex += 1;
+        } while (usedPaperStatusColors.has(fallbackColor));
+
+        paperStatusColors[key] = fallbackColor;
+        usedPaperStatusColors.add(fallbackColor);
+    });
     const chartCircumference = 2 * Math.PI * 42;
     let chartOffset = 0;
+    const paperStatusSegments = paperStatusTotal > 0
+        ? analytics.paperStatuses.map((item) => {
+            const segmentLength = (item.value / paperStatusTotal) * chartCircumference;
+            const dashOffset = chartOffset;
+            chartOffset += segmentLength;
+
+            const color = paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')];
+
+            return {
+                item,
+                dashArray: `${segmentLength} ${chartCircumference - segmentLength}`,
+                dashOffset: -dashOffset,
+                stroke: color,
+            };
+        })
+        : [];
 
     return (
-        <main className="workspace-page min-h-full flex-1 bg-background text-ink">
+        <main className="workspace-page admin-dashboard-neumorphic min-h-full flex-1 bg-background text-ink">
             <AdminNavigation />
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <header className="mb-6">
@@ -143,15 +181,15 @@ export default function Dashboard() {
 
                 <section aria-label="EQMS summary" className="admin-dashboard-summary-grid">
                     {cards.map((card) => (
-                        <article key={card.label} className="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)]">
+                        <article key={card.label} className="admin-dashboard-card min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)]">
                             <h2 className="text-xs font-medium text-warning" style={{ color: 'var(--warning)' }}>{card.label}</h2>
-                            <p className="mt-2 text-4xl font-semibold tracking-tight text-black">{card.value}</p>
+                            <p className="mt-2 text-4xl font-semibold tracking-tight text-ink">{card.value}</p>
                             <p className="mt-1 text-xs text-muted-text">{card.detail}</p>
                         </article>
                     ))}
                 </section>
 
-                <section aria-labelledby="moderator-approvals-title" className="mt-5 rounded-2xl border border-border bg-warning-bg/80 p-5 shadow-[var(--surface-shadow)] sm:p-6">
+                <section aria-labelledby="moderator-approvals-title" className="admin-dashboard-card mt-5 rounded-2xl border border-border bg-warning-bg/80 p-5 shadow-[var(--surface-shadow)] sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-warning">Access requests</p>
@@ -160,7 +198,7 @@ export default function Dashboard() {
                         <span className="rounded-full bg-warning-bg px-3 py-1 text-sm font-bold text-warning">{pendingModerators.length} pending</span>
                     </div>
                     {pendingModerators.length ? (
-                        <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
+                        <ul className="admin-dashboard-card mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
                             {pendingModerators.map((moderator) => (
                                 <li key={moderator.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                                     <div>
@@ -184,7 +222,7 @@ export default function Dashboard() {
                 </section>
 
                 <section aria-label="Dashboard analytics" className="mt-5 grid gap-5 lg:grid-cols-[1.45fr_0.85fr]">
-                    <article className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-6">
+                    <article className="admin-dashboard-card rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-6">
                         <div className="flex items-start justify-between gap-4">
                             <div>
                                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Activity</p>
@@ -195,11 +233,11 @@ export default function Dashboard() {
                         <div className="mt-6 flex h-48 items-end gap-2 sm:gap-4">
                             {analytics.generatedTrend.map((item) => (
                                 <div key={item.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                                    <span className="text-xs font-semibold text-ink">{item.value || ''}</span>
-                                    <div className="flex h-36 w-full items-end rounded-lg bg-background px-1.5">
+                                    <span className="text-xs font-semibold text-ink">{item.value}</span>
+                                    <div className="admin-dashboard-chart-track flex h-36 w-full items-end rounded-lg px-1.5 pb-1">
                                         <div
-                                            className="w-full rounded-md bg-primary transition-[height] duration-500"
-                                            style={{ height: `${Math.max((item.value / trendMax) * 100, item.value ? 8 : 2)}%` }}
+                                            className="admin-dashboard-chart-bar w-full rounded-md bg-primary transition-[height] duration-500"
+                                            style={{ height: `${Math.max((item.value / trendMax) * 100, item.value ? 8 : 6)}%` }}
                                             title={`${item.value} paper${item.value === 1 ? '' : 's'} on ${item.date}`}
                                         />
                                     </div>
@@ -209,13 +247,13 @@ export default function Dashboard() {
                         </div>
                     </article>
 
-                    <article className="dashboard-paper-status-card rounded-2xl border border-border bg-navy p-5 text-surface shadow-[var(--surface-shadow)] sm:p-6">
+                    <article className="admin-dashboard-card dashboard-paper-status-card rounded-2xl border border-border bg-navy p-5 text-surface shadow-[var(--surface-shadow)] sm:p-6">
                         <div className="flex items-start justify-between gap-4">
                             <div>
                                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-surface/80">Generated</p>
                                 <h2 className="mt-1 text-lg font-semibold">Paper status</h2>
                             </div>
-                            <span className="rounded-full bg-surface/10 px-3 py-1 text-xs font-semibold text-surface/80">
+                            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/80">
                                 {summary.papersGenerated} total
                             </span>
                         </div>
@@ -223,41 +261,50 @@ export default function Dashboard() {
                             {paperStatusTotal > 0 ? (
                                 <>
                                     <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`Paper status distribution: ${paperStatusTotal} papers`}>
-                                        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
-                                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgb(255 255 255 / 0.12)" strokeWidth="12" />
-                                            {analytics.paperStatuses.map((item) => {
-                                                const segmentLength = (item.value / paperStatusTotal) * chartCircumference;
-                                                const dashOffset = chartOffset;
-                                                chartOffset += segmentLength;
-
-                                                return (
-                                                    <circle
-                                                        key={item.label}
-                                                        cx="50"
-                                                        cy="50"
-                                                        r="42"
-                                                        fill="none"
-                                                        stroke={paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')] ?? '#60a5fa'}
-                                                        strokeWidth="12"
-                                                        strokeDasharray={`${segmentLength} ${chartCircumference - segmentLength}`}
-                                                        strokeDashoffset={-dashOffset}
-                                                    />
-                                                );
-                                            })}
+                                        <svg viewBox="0 0 100 100" className="admin-dashboard-pie-chart h-full w-full -rotate-90" aria-hidden="true">
+                                            <circle cx="50" cy="50" r="42" fill="none" stroke="rgb(0 0 0 / 0.2)" strokeWidth="12" />
+                                            {paperStatusSegments.map(({ item, dashArray, dashOffset }) => (
+                                                <circle
+                                                    key={`${item.label}-shadow`}
+                                                    cx="50"
+                                                    cy="51"
+                                                    r="42"
+                                                    fill="none"
+                                                    stroke="rgb(0 0 0 / 0.28)"
+                                                    strokeWidth="12"
+                                                    strokeDasharray={dashArray}
+                                                    strokeDashoffset={dashOffset}
+                                                />
+                                            ))}
+                                            {paperStatusSegments.map(({ item, dashArray, dashOffset, stroke }) => (
+                                                <circle
+                                                    key={item.label}
+                                                    cx="50"
+                                                    cy="50"
+                                                    r="42"
+                                                    fill="none"
+                                                    stroke={stroke}
+                                                    strokeWidth="12"
+                                                    strokeDasharray={dashArray}
+                                                    strokeDashoffset={dashOffset}
+                                                />
+                                            ))}
+                                            <circle cx="50" cy="50" r="47.5" fill="none" stroke="rgb(255 255 255 / 0.14)" strokeWidth="0.75" />
+                                            <circle cx="50" cy="50" r="36.5" fill="none" stroke="rgb(0 0 0 / 0.28)" strokeWidth="1" />
                                         </svg>
                                         <div className="absolute inset-0 flex flex-col items-center justify-center">
                                             <span className="text-3xl font-semibold leading-none text-surface">{paperStatusTotal}</span>
-                                            <span className="mt-1 text-[11px] text-surface/70">papers</span>
+                                            <span className="mt-1 text-[11px] text-white/70">papers</span>
                                         </div>
                                     </div>
                                     <ul className="w-full space-y-2 sm:max-w-52" aria-label="Paper status legend">
                                         {analytics.paperStatuses.map((item) => (
                                             <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
-                                                <span className="flex min-w-0 items-center gap-2 text-surface/80">
+                                                <span className="flex min-w-0 items-center gap-2 text-white/80">
                                                     <span
                                                         aria-hidden="true"
                                                         className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                                        style={{ backgroundColor: paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')] ?? '#60a5fa' }}
+                                                        style={{ backgroundColor: paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')] }}
                                                     />
                                                     <span className="truncate">{item.label}</span>
                                                 </span>
@@ -266,7 +313,7 @@ export default function Dashboard() {
                                         ))}
                                     </ul>
                                 </>
-                            ) : <p className="py-8 text-sm text-surface/70">No examination papers yet.</p>}
+                            ) : <p className="py-8 text-sm text-white/70">No examination papers yet.</p>}
                         </div>
                         <dl className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-t border-surface/10 pt-4">
                             <div className="min-w-0">
@@ -290,7 +337,7 @@ export default function Dashboard() {
                     </article>
                 </section>
 
-                <section aria-labelledby="course-activity-heading" className="mt-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-6">
+                <section aria-labelledby="course-activity-heading" className="admin-dashboard-card mt-5 rounded-2xl border border-border bg-surface p-5 shadow-[var(--surface-shadow)] sm:p-6">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Question bank</p>
@@ -306,8 +353,8 @@ export default function Dashboard() {
                                         <span className="font-semibold text-ink">{item.label}</span>
                                         <span className="text-muted-text">{item.value} questions</span>
                                     </div>
-                                    <div className="h-3 rounded-full bg-background">
-                                        <div className="h-3 rounded-full bg-primary-tint" style={{ width: `${Math.max((item.value / courseMax) * 100, 4)}%` }} />
+                                    <div className="admin-dashboard-chart-track h-3 rounded-full">
+                                        <div className="admin-dashboard-chart-bar h-3 rounded-full bg-primary" style={{ width: `${Math.max((item.value / courseMax) * 100, 4)}%` }} />
                                     </div>
                                 </div>
                             ))}
@@ -315,7 +362,7 @@ export default function Dashboard() {
                     ) : <p className="mt-5 text-sm text-muted-text">No accessible questions are available yet.</p>}
                 </section>
 
-                <section aria-labelledby="default-template-heading" className="mt-5 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--surface-shadow)]">
+                <section aria-labelledby="default-template-heading" className="admin-dashboard-card mt-5 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--surface-shadow)]">
                     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-background/70 px-5 py-4 sm:px-6">
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -347,7 +394,7 @@ export default function Dashboard() {
                     <div className="p-5 sm:p-6">
                         {template ? (
                             <>
-                                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/15 bg-primary-tint/40 p-4 sm:px-5">
+                                <div className="admin-dashboard-card flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/15 bg-primary-tint/40 p-4 sm:px-5">
                                     <div className="min-w-0">
                                         <p className="text-xs font-semibold uppercase tracking-wide text-primary">Current default</p>
                                         <h3 className="mt-1 break-words text-base font-semibold text-navy">
@@ -370,7 +417,7 @@ export default function Dashboard() {
                                 {template.settings.length > 0 ? (
                                     <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                         {template.settings.map((setting) => (
-                                            <div key={setting.label} className="min-w-0 rounded-lg border border-border bg-surface px-3.5 py-3">
+                                            <div key={setting.label} className="admin-dashboard-card min-w-0 rounded-lg border border-border bg-surface px-3.5 py-3">
                                                 <dt className="text-xs font-medium text-muted-text">{setting.label}</dt>
                                                 <dd className="mt-1.5 break-words text-sm font-medium text-ink">{setting.value || 'Not set'}</dd>
                                             </div>
@@ -389,7 +436,7 @@ export default function Dashboard() {
                                     {template.versions.length > 0 ? (
                                         <ol className="mt-3 grid gap-2 sm:grid-cols-2">
                                             {template.versions.slice(0, 4).map((version) => (
-                                                <li key={version.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3.5 py-3">
+                                                <li key={version.id} className="admin-dashboard-card flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3.5 py-3">
                                                     <div className="min-w-0">
                                                         <div className="flex flex-wrap items-center gap-2">
                                                             <p className="text-sm font-semibold text-ink">Version {version.number}</p>
@@ -426,7 +473,7 @@ export default function Dashboard() {
                                 </p>
                             </>
                         ) : (
-                            <div className="rounded-lg border border-dashed border-border bg-background px-4 py-6 text-center">
+                            <div className="admin-dashboard-card rounded-lg border border-dashed border-border bg-background px-4 py-6 text-center">
                                 <p className="text-sm font-medium text-ink">No default examination template is configured.</p>
                                 <p className="mt-1 text-sm text-muted-text">
                                     Create a template definition to configure examination paper versions.

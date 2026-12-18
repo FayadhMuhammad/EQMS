@@ -12,7 +12,6 @@ interface TemplateVersion {
     id: number;
     number: number;
     createdAt: string | null;
-    creator: string | null;
     isCurrent: boolean;
     isDraft: boolean;
     isDeletable: boolean;
@@ -43,6 +42,7 @@ export default function Index() {
     const [preparing, setPreparing] = useState(false);
     const [createError, setCreateError] = useState('');
     const [preview, setPreview] = useState<{ templateName: string; versionNumber: number; url: string } | null>(null);
+    const [versionPages, setVersionPages] = useState<Record<number, number>>({});
 
     useEffect(() => {
         if (!preview) return;
@@ -130,7 +130,12 @@ export default function Index() {
                 )}
 
                 <section className="mt-6 space-y-5">
-                    {templates.length > 0 ? templates.map((template) => (
+                    {templates.length > 0 ? templates.map((template) => {
+                        const pageCount = Math.ceil(template.versions.length / 10);
+                        const page = Math.min(versionPages[template.id] ?? 0, Math.max(0, pageCount - 1));
+                        const visibleVersions = template.versions.slice(page * 10, (page + 1) * 10);
+
+                        return (
                         <article key={template.id} className="overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--surface-shadow)]">
                             <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-white p-5 sm:px-6">
                                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -145,9 +150,16 @@ export default function Index() {
                                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-text">Versions</h3>
                                 </div>
                                 <div className="divide-y divide-border">
-                                {template.versions.map((version) => (
+                                {visibleVersions.map((version) => (
                                     <div key={version.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
                                         <div className="flex min-w-0 items-start gap-3">
+                                            <span
+                                                aria-hidden="true"
+                                                className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary-tint text-primary"
+                                                style={{ boxShadow: '0 0 14px rgb(var(--primary-rgb) / 0.18)' }}
+                                            >
+                                                <TemplateIcon />
+                                            </span>
                                             <span className="min-w-0">
                                                 <span className="flex flex-wrap items-center gap-2 font-medium text-ink">
                                                     Version {version.number}
@@ -164,7 +176,6 @@ export default function Index() {
                                                 </span>
                                                 <span className="mt-1 block text-xs text-muted-text">
                                                     {version.createdAt ?? 'Date unavailable'}
-                                                    {version.creator ? ` · Created by ${version.creator}` : ''}
                                                 </span>
                                             </span>
                                         </div>
@@ -225,9 +236,36 @@ export default function Index() {
                                     </div>
                                 ))}
                                 </div>
+                                {template.versions.length > 10 && (
+                                    <nav
+                                        aria-label={`Version pages for ${template.name}`}
+                                        className="flex items-center justify-between gap-3 border-t border-border px-5 py-3 sm:px-6"
+                                    >
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={page === 0}
+                                            onClick={() => setVersionPages((current) => ({ ...current, [template.id]: page - 1 }))}
+                                        >
+                                            Previous
+                                        </Button>
+                                        <span className="text-sm text-muted-text">Page {page + 1} of {pageCount}</span>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={page >= pageCount - 1}
+                                            onClick={() => setVersionPages((current) => ({ ...current, [template.id]: page + 1 }))}
+                                        >
+                                            Next
+                                        </Button>
+                                    </nav>
+                                )}
                             </section>
                         </article>
-                    )) : (
+                    );
+                    }) : (
                         <div className="rounded-xl border border-border bg-surface px-6 py-12 text-center shadow-[var(--surface-shadow)]">
                             <h2 className="font-semibold text-ink">No templates yet</h2>
                             <p className="mt-2 text-sm text-muted-text">Create a template definition to start tracking its versions.</p>
@@ -302,6 +340,24 @@ export default function Index() {
             )}
             {dialog}
         </main>
+    );
+}
+
+function TemplateIcon() {
+    return (
+        <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-5"
+        >
+            <path d="M7 3.75h7l4 4v12.5H7z" />
+            <path d="M14 3.75v4h4M10 12h5M10 16h5" />
+        </svg>
     );
 }
 

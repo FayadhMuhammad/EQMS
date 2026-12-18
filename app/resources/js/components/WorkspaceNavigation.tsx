@@ -141,6 +141,8 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
             title: 'Sign out?',
             message: 'Are you sure you want to sign out of EQMS?',
             confirmLabel: 'Sign out',
+            destructive: true,
+            confirmClassName: 'eqms-dialog-signout',
         });
         if (confirmed) post('/logout');
     };

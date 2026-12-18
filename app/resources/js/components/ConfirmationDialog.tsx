@@ -8,6 +8,7 @@ export interface ConfirmationOptions {
     confirmLabel: string;
     cancelLabel?: string;
     destructive?: boolean;
+    confirmClassName?: string;
 }
 
 interface ConfirmationDialogProps {
@@ -59,6 +60,7 @@ function ConfirmationDialog({ request, onResolve }: ConfirmationDialogProps) {
                         <Button
                             type="button"
                             variant={request.destructive ? 'destructive' : 'default'}
+                            className={request.confirmClassName}
                             onClick={() => onResolve(true)}
                         >
                             {request.confirmLabel}

@@ -210,7 +210,7 @@ export default function Index() {
                         </p>
                     </div>
                     <Button asChild>
-                        <Link href="/lecturer/questions/create">New question</Link>
+                        <Link href="/lecturer/questions/create">+ New question</Link>
                     </Button>
                 </header>
 

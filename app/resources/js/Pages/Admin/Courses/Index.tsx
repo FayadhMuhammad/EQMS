@@ -98,7 +98,7 @@ export default function Index() {
                             </div>
                         )}
 
-                        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(6rem,0.65fr)_minmax(9rem,auto)] lg:items-end">
                             <div>
                                 <Label htmlFor="course-code">Course Code</Label>
                                 <Input
@@ -163,7 +163,7 @@ export default function Index() {
                                 </div>
                             )}
 
-                            <div className="flex items-end sm:col-span-2 xl:col-span-1">
+                            <div className="flex items-end">
                                 <Button type="submit" disabled={processing} className="w-full">
                                     {processing ? 'Saving...' : 'Create course'}
                                 </Button>

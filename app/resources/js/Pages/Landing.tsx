@@ -182,17 +182,11 @@ export default function Landing() {
                         aria-label={`${t('Thoughtful questions')} ${t('Stronger assessments')}`}
                     >
                         <span className="landing-hero-title-line">
-                            <span className="landing-hero-title-base">{t('Thoughtful questions')}</span>
-                            <span className="landing-hero-title-gradient" aria-hidden="true">
-                                {t('Thoughtful questions')}
-                            </span>
+                            {t('Thoughtful questions')}
                         </span>
                         <br />
                         <span className="landing-hero-title-line">
-                            <span className="landing-hero-title-base">{t('Stronger assessments')}</span>
-                            <span className="landing-hero-title-gradient" aria-hidden="true">
-                                {t('Stronger assessments')}
-                            </span>
+                            {t('Stronger assessments')}
                         </span>
                     </h1>
                     <p className="landing-hero-copy">

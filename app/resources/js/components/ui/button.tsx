@@ -9,14 +9,14 @@ const buttonVariants = cva(
     {
         variants: {
             variant: {
-                default: 'bg-primary text-surface shadow-[var(--surface-shadow)] hover:-translate-y-px hover:bg-primary-hover active:translate-y-0',
+                default: 'bg-primary text-surface hover:-translate-y-px hover:bg-primary-hover active:translate-y-0',
                 destructive:
                     'border border-border bg-surface text-danger hover:-translate-y-px hover:bg-danger-bg active:translate-y-0',
                 outline:
-                    'border border-border bg-surface text-ink shadow-[var(--surface-shadow)] hover:-translate-y-px hover:bg-primary-tint hover:text-ink',
+                    'border border-border bg-surface text-ink hover:-translate-y-px hover:bg-primary-tint hover:text-ink',
                 secondary:
                     'border border-border bg-surface text-ink hover:bg-primary-tint',
-                ghost: 'text-ink hover:bg-primary-tint hover:text-ink',
+                ghost: 'bg-surface text-ink hover:bg-primary-tint hover:text-ink',
                 link: 'text-primary underline-offset-4 hover:underline',
             },
             size: {
@@ -53,6 +53,8 @@ function Button({
         return (
             <Slot
                 data-slot="button"
+                data-button-size={size ?? 'default'}
+                data-button-variant={variant ?? 'default'}
                 className={resolvedClassName}
                 {...props}
             />
@@ -62,6 +64,8 @@ function Button({
     return (
         <button
             data-slot="button"
+            data-button-size={size ?? 'default'}
+            data-button-variant={variant ?? 'default'}
             type={type ?? 'button'}
             className={resolvedClassName}
             {...props}

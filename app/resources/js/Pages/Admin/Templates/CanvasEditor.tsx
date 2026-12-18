@@ -326,12 +326,11 @@ export default function CanvasEditor({
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
-    const [leftTab, setLeftTab] = useState<'elements' | 'text' | 'shapes' | 'images' | 'blocks' | 'layers' | null>('elements');
+    const [leftTab, setLeftTab] = useState<'elements' | 'text' | 'shapes' | 'images' | 'blocks' | null>('elements');
     const [toolbarPopover, setToolbarPopover] = useState<string | null>(null);
-    const [showShortcuts, setShowShortcuts] = useState(false);
-    const [zoom, setZoom] = useState(1);
+    const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+    const [zoom, setZoom] = useState(0.5);
     const zoomModeRef = useRef<'fit' | 'manual'>('fit');
-    const [isFullscreen, setIsFullscreen] = useState(false);
     const [snapEnabled, setSnapEnabled] = useState(true);
     const [gridEnabled, setGridEnabled] = useState(false);
     const [marginsEnabled, setMarginsEnabled] = useState(true);
@@ -345,7 +344,7 @@ export default function CanvasEditor({
     const textEditorRef = useRef<HTMLTextAreaElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const toolbarRef = useRef<HTMLDivElement>(null);
-    const editorRef = useRef<HTMLDivElement>(null);
+    const saveMenuRef = useRef<HTMLDivElement>(null);
     const canvasSectionRef = useRef<HTMLElement>(null);
     const gestureRef = useRef<Gesture | null>(null);
     const marqueeStartRef = useRef<{ pointerId: number; x: number; y: number; additive: boolean } | null>(null);
@@ -358,7 +357,7 @@ export default function CanvasEditor({
     const getFitZoom = () => {
         const panelWidth = canvasSectionRef.current?.clientWidth ?? window.innerWidth - 420;
         const availableWidth = Math.max(360, panelWidth - 80);
-        return Math.max(0.25, Math.min(3, availableWidth / (210 * MM_TO_PX)));
+        return Math.max(0.25, Math.min(0.5, availableWidth / (210 * MM_TO_PX)));
     };
 
     useEffect(() => {
@@ -373,12 +372,6 @@ export default function CanvasEditor({
             window.removeEventListener('resize', fit);
             observer?.disconnect();
         };
-    }, []);
-
-    useEffect(() => {
-        const updateFullscreenState = () => setIsFullscreen(window.document.fullscreenElement === editorRef.current);
-        window.document.addEventListener('fullscreenchange', updateFullscreenState);
-        return () => window.document.removeEventListener('fullscreenchange', updateFullscreenState);
     }, []);
 
     const elements = elementArray(document, canvas);
@@ -413,6 +406,26 @@ export default function CanvasEditor({
         window.document.addEventListener('mousedown', closeOnOutsideClick);
         return () => window.document.removeEventListener('mousedown', closeOnOutsideClick);
     }, [toolbarPopover]);
+
+    useEffect(() => {
+        if (!saveMenuOpen) return;
+        const closeOnOutsideClick = (event: MouseEvent) => {
+            if (event.target instanceof Node && !saveMenuRef.current?.contains(event.target)) setSaveMenuOpen(false);
+        };
+        window.document.addEventListener('mousedown', closeOnOutsideClick);
+        return () => window.document.removeEventListener('mousedown', closeOnOutsideClick);
+    }, [saveMenuOpen]);
+
+    useEffect(() => {
+        const clearSelectionOutsidePage = (event: MouseEvent) => {
+            if (!(event.target instanceof Element) || pageRef.current?.contains(event.target)) return;
+            if (event.target.closest('button, input, select, textarea, a, label, [role="dialog"], [contenteditable="true"]')) return;
+            setSelectedId(null);
+            setSelectedIds((current) => current.length ? [] : current);
+        };
+        window.document.addEventListener('click', clearSelectionOutsidePage);
+        return () => window.document.removeEventListener('click', clearSelectionOutsidePage);
+    }, []);
 
     const commit = (next: CanvasDocument) => dispatch({ type: 'commit', document: next });
     const selectElement = (id: string | null, additive = false) => {
@@ -515,38 +528,6 @@ export default function CanvasEditor({
         selectElement(copy.id);
     };
 
-    const reorderSelection = (direction: 'forward' | 'backward' | 'front' | 'back') => {
-        const selectedSet = new Set(selectedIds);
-        if (selectedSet.size === 0) return;
-        const ordered = [...elements];
-        if (direction === 'front') {
-            const moving = ordered.filter((element) => selectedSet.has(element.id));
-            const rest = ordered.filter((element) => !selectedSet.has(element.id));
-            commit({ ...document, [canvas]: { elements: [...rest, ...moving] } });
-            return;
-        }
-        if (direction === 'back') {
-            const moving = ordered.filter((element) => selectedSet.has(element.id));
-            const rest = ordered.filter((element) => !selectedSet.has(element.id));
-            commit({ ...document, [canvas]: { elements: [...moving, ...rest] } });
-            return;
-        }
-        if (direction === 'forward') {
-            for (let index = ordered.length - 2; index >= 0; index--) {
-                if (selectedSet.has(ordered[index].id) && !selectedSet.has(ordered[index + 1].id)) {
-                    [ordered[index], ordered[index + 1]] = [ordered[index + 1], ordered[index]];
-                }
-            }
-        } else {
-            for (let index = 1; index < ordered.length; index++) {
-                if (selectedSet.has(ordered[index].id) && !selectedSet.has(ordered[index - 1].id)) {
-                    [ordered[index], ordered[index - 1]] = [ordered[index - 1], ordered[index]];
-                }
-            }
-        }
-        commit({ ...document, [canvas]: { elements: ordered } });
-    };
-
     const toggleGroup = () => {
         if (selectedIds.length < 2) {
             const group = selected?.groupId;
@@ -610,7 +591,7 @@ export default function CanvasEditor({
             return;
         }
         if (canvas !== block.canvas) {
-            setNotice(`${block.label} is available on the ${block.canvas === 'cover' ? 'Cover' : 'Inner pages'} tab.`);
+            setNotice(`${block.label} is available on the ${block.canvas === 'cover' ? 'Cover' : 'Header & Footer'} tab.`);
             return;
         }
 
@@ -1133,9 +1114,10 @@ export default function CanvasEditor({
         const keydown = (event: KeyboardEvent) => {
             const target = event.target as HTMLElement | null;
             const editing = target && (target.matches('input, textarea, select') || target.isContentEditable);
-            if (event.key === 'Escape' && toolbarPopover) {
+            if (event.key === 'Escape' && (toolbarPopover || saveMenuOpen)) {
                 event.preventDefault();
                 setToolbarPopover(null);
+                setSaveMenuOpen(false);
                 return;
             }
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !editing) {
@@ -1182,7 +1164,6 @@ export default function CanvasEditor({
             } else if (event.key === 'Escape') {
                 selectElement(null);
                 setEditingId(null);
-                setShowShortcuts(false);
             }
         };
         window.addEventListener('keydown', keydown);
@@ -1208,8 +1189,6 @@ export default function CanvasEditor({
     };
 
     const pageStart = canvas === 'cover' ? document.cover.elements : document.inner.elements;
-    const previewQuestionLabel = document.questions.numberStyle === 'paren' ? '(1)' : '1.';
-    const previewPartLabel = document.questions.partStyle === 'wrapped' ? '(a)' : 'a)';
     const setManualZoom = (value: number) => {
         zoomModeRef.current = 'manual';
         setZoom(value);
@@ -1218,29 +1197,6 @@ export default function CanvasEditor({
         zoomModeRef.current = 'fit';
         setZoom(getFitZoom());
     };
-    const toggleFullscreen = async () => {
-        const editor = editorRef.current;
-        if (!editor) return;
-        setNotice('');
-        try {
-            if (window.document.fullscreenElement === editor) {
-                await window.document.exitFullscreen();
-                return;
-            }
-            if (!window.document.fullscreenEnabled || typeof editor.requestFullscreen !== 'function') {
-                setNotice('Fullscreen is not supported or is blocked by this browser.');
-                return;
-            }
-            await editor.requestFullscreen();
-        } catch (error) {
-            if (error instanceof DOMException) {
-                setNotice('The browser blocked fullscreen mode. Check its permissions and try again.');
-                return;
-            }
-            throw error;
-        }
-    };
-
     const applyToolbarChange = (changes: Partial<CanvasElement>) => {
         if (!editingId) {
             mutateSelected(changes);
@@ -1324,11 +1280,16 @@ export default function CanvasEditor({
                 className="h-8 w-24 px-2" />
         </label>
     );
+    const historyControls = (
+        <div className="flex shrink-0 items-center border-r border-border pr-1">
+            <EditorIconButton icon="undo" label="Undo" title="Undo (Ctrl/Cmd+Z)" onClick={() => dispatch({ type: 'undo' })} disabled={history.past.length === 0} />
+            <EditorIconButton icon="redo" label="Redo" title="Redo (Ctrl/Cmd+Y)" onClick={() => dispatch({ type: 'redo' })} disabled={history.future.length === 0} />
+        </div>
+    );
 
     return (
         <div
-            ref={editorRef}
-            className={classNames('min-w-0', isFullscreen && 'flex h-dvh flex-col overflow-hidden bg-background')}
+            className="min-w-0"
         >
             <header className="sticky top-0 z-40 -mx-4 flex h-12 items-center gap-2 border-b border-border bg-surface/95 px-3 shadow-[var(--surface-shadow)] backdrop-blur sm:-mx-6 sm:px-4 lg:-mx-8 lg:px-6">
                 <EditorIconButton icon="back" label="Back to templates" title="Back to templates" onClick={onBack} />
@@ -1347,28 +1308,64 @@ export default function CanvasEditor({
                 <span className={classNames('hidden rounded-full px-2 py-1 text-[10px] font-semibold sm:inline-flex', hasUnsavedChanges ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success')}>
                     {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
                 </span>
-                {versionStatus && <span className="hidden rounded-full bg-background px-2 py-1 text-[10px] font-medium text-muted-text lg:inline-flex" style={{ color: 'var(--muted-text)' }}>{versionStatus}</span>}
-                <div className="flex items-center pl-1">
-                    <EditorIconButton icon="undo" label="Undo" title="Undo (Ctrl/Cmd+Z)" onClick={() => dispatch({ type: 'undo' })} disabled={history.past.length === 0} />
-                    <EditorIconButton icon="redo" label="Redo" title="Redo (Ctrl/Cmd+Y)" onClick={() => dispatch({ type: 'redo' })} disabled={history.future.length === 0} />
-                </div>
                 <div className="min-w-0 flex-1" />
-                <EditorIconButton icon="more" label="Keyboard shortcuts" title="Keyboard shortcuts" onClick={() => setShowShortcuts(true)} />
+                {versionStatus && (
+                    <span
+                        className="hidden shrink-0 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold transition-colors hover:bg-white/20 lg:inline-flex"
+                        style={{ color: '#bfdbfe' }}
+                    >
+                        {versionStatus}
+                    </span>
+                )}
                 <EditorIconButton
-                    icon={isFullscreen ? 'collapse' : 'expand'}
-                    label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                    onClick={() => void toggleFullscreen()}
+                    icon="page"
+                    label={previewing ? 'Preparing PDF preview' : 'Preview PDF'}
+                    title={previewing ? 'Preparing PDF preview…' : 'Preview PDF'}
+                    onClick={onPreview}
+                    disabled={!csrfToken || previewing}
                 />
-                <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs sm:px-3 sm:text-sm" onClick={onPreview} disabled={!csrfToken || previewing}>
-                    {previewing ? 'Preparing…' : 'Preview PDF'}
-                </Button>
-                {onSaveAndActivate && <Button type="button" variant="outline" size="sm" className="h-8 px-2 text-xs sm:px-3 sm:text-sm" onClick={onSaveAndActivate} disabled={saving}>Save &amp; activate</Button>}
-                <Button type="button" size="sm" className="h-8 px-2 text-xs sm:px-3 sm:text-sm" onClick={onSave} disabled={saving}>
-                    {saving ? 'Saving…' : saveLabel}
-                </Button>
+                <div ref={saveMenuRef} className="relative shrink-0">
+                    <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 px-3 text-xs sm:text-sm"
+                        style={{ backgroundColor: 'var(--primary)', borderColor: 'var(--primary)', color: 'var(--surface)' }}
+                        aria-haspopup="true"
+                        aria-expanded={saveMenuOpen}
+                        onClick={() => setSaveMenuOpen((open) => !open)}
+                        disabled={saving}
+                    >
+                        {saving ? 'Saving…' : 'Save'}
+                    </Button>
+                    {saveMenuOpen && (
+                        <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-[var(--surface-shadow)]" role="group" aria-label="Save options">
+                            <button
+                                type="button"
+                                className="flex h-9 w-full items-center rounded-lg px-3 text-left text-sm font-semibold text-ink transition-colors hover:bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                style={{ color: 'var(--ink)' }}
+                                onClick={() => { setSaveMenuOpen(false); onSave(); }}
+                                disabled={saving}
+                            >
+                                {saveLabel}
+                            </button>
+                            {onSaveAndActivate && (
+                                <button
+                                    type="button"
+                                    className="flex h-9 w-full items-center rounded-lg px-3 text-left text-sm font-semibold text-ink transition-colors hover:bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                    style={{ color: 'var(--ink)' }}
+                                    onClick={() => { setSaveMenuOpen(false); onSaveAndActivate(); }}
+                                    disabled={saving}
+                                >
+                                    Save &amp; activate
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
             </header>
 
             <div ref={toolbarRef} className="relative z-30 flex h-11 flex-nowrap items-center gap-1 overflow-visible border-b border-border bg-surface px-2" aria-label="Contextual toolbar">
+                {selected && historyControls}
                 {!selected ? (
                     <>
                         <div className="relative">
@@ -1404,7 +1401,6 @@ export default function CanvasEditor({
                                         </label>
                                     </div>
                                     <div className="my-3 border-t border-border pt-3">
-                                        <h3 className="mb-2 text-xs font-semibold text-ink">Question layout</h3>
                                         <div className="space-y-2">
                                             <label className="flex items-center justify-between gap-3 text-xs text-muted-text">Space before question (mm)
                                                 <Input type="number" min={0} max={30} step={0.5} value={document.questions.spaceBeforeQuestionMm} onChange={(event) => setQuestionSpacing('spaceBeforeQuestionMm', Number(event.target.value))} className="h-8 w-24 px-2" />
@@ -1441,7 +1437,8 @@ export default function CanvasEditor({
                                 </div>
                             )}
                         </div>
-                        <span className="truncate text-xs text-muted-text">Click an element, or drag to select several</span>
+                        {historyControls}
+                        <span className="ml-auto truncate text-right text-xs text-muted-text">Click an element, or drag to select several</span>
                     </>
                 ) : selectedIds.length > 1 ? (
                     <>
@@ -1472,9 +1469,6 @@ export default function CanvasEditor({
                         <EditorIconButton icon="distribute" label="Distribute horizontally" title={selectedIds.length < 3 ? 'Select at least 3 elements to distribute' : 'Distribute horizontally'} disabled={selectedIds.length < 3 || selectedElements.some((element) => element.locked)} onClick={() => distributeSelected('x')} />
                         <EditorIconButton icon="distribute" label="Distribute vertically" title={selectedIds.length < 3 ? 'Select at least 3 elements to distribute' : 'Distribute vertically'} disabled={selectedIds.length < 3 || selectedElements.some((element) => element.locked)} onClick={() => distributeSelected('y')} />
                         <EditorIconButton icon="block" label={selected?.groupId ? 'Ungroup selection' : 'Group selection'} title={selected?.groupId ? 'Ungroup selection' : 'Group selection (Ctrl/Cmd+G)'} onClick={toggleGroup} />
-                        {popoverButton('layers', 'Layer order', 'layers', <div className="grid grid-cols-2 gap-2">
-                            {([['front', 'To front'], ['forward', 'Forward'], ['backward', 'Backward'], ['back', 'To back']] as const).map(([direction, label]) => <Button key={direction} type="button" size="sm" variant="outline" onClick={() => { reorderSelection(direction); setToolbarPopover(null); }}>{label}</Button>)}
-                        </div>, true)}
                         <EditorIconButton icon="lock" label="Toggle lock" title="Lock or unlock selection (Ctrl+Alt+L)" onClick={toggleSelectedLock} />
                     </>
                 ) : selected?.type === 'text' ? (
@@ -1519,9 +1513,6 @@ export default function CanvasEditor({
                         {popoverButton('position', 'Position', 'position', <div className="grid grid-cols-2 gap-2">
                             {(['x', 'y', 'w', 'h'] as const).map((key) => <label key={key} className="text-xs text-muted-text">{key.toUpperCase()} (mm)<Input type="number" step={0.1} min={key === 'w' || key === 'h' ? 1 : 0} max={key === 'x' || key === 'w' ? 210 : 297} value={selected[key]} onChange={(event) => applyToolbarChange({ [key]: Math.round(Number(event.target.value) * 10) / 10 })} className="mt-1 h-8 px-2" /></label>)}
                         </div>, true)}
-                        {popoverButton('layers', 'Layer order', 'layers', <div className="grid grid-cols-2 gap-2">
-                            {([['front', 'To front'], ['forward', 'Forward'], ['backward', 'Backward'], ['back', 'To back']] as const).map(([direction, label]) => <Button key={direction} type="button" size="sm" variant="outline" onClick={() => { reorderSelection(direction); setToolbarPopover(null); }}>{label}</Button>)}
-                        </div>, true)}
                         <EditorIconButton icon={selected.locked ? 'unlock' : 'lock'} label={selected.locked ? 'Unlock element' : 'Lock element'} title={selected.locked ? 'Unlock (Ctrl+Alt+L)' : 'Lock (Ctrl+Alt+L)'} onClick={toggleSelectedLock} />
                     </>
                 ) : selected?.type === 'image' ? (
@@ -1535,7 +1526,6 @@ export default function CanvasEditor({
                             }} />
                         </label>
                         {popoverButton('position', 'Position', 'position', <div className="grid grid-cols-2 gap-2">{(['x', 'y', 'w', 'h'] as const).map((key) => <label key={key} className="text-xs text-muted-text">{key.toUpperCase()} (mm)<Input type="number" step={0.1} min={key === 'w' || key === 'h' ? 1 : 0} max={key === 'x' || key === 'w' ? 210 : 297} value={selected[key]} onChange={(event) => applyToolbarChange({ [key]: Math.round(Number(event.target.value) * 10) / 10 })} className="mt-1 h-8 px-2" /></label>)}</div>, true)}
-                        {popoverButton('layers', 'Layer order', 'layers', <div className="grid grid-cols-2 gap-2">{([['front', 'To front'], ['forward', 'Forward'], ['backward', 'Backward'], ['back', 'To back']] as const).map(([direction, label]) => <Button key={direction} type="button" size="sm" variant="outline" onClick={() => { reorderSelection(direction); setToolbarPopover(null); }}>{label}</Button>)}</div>, true)}
                         <EditorIconButton icon={selected.locked ? 'unlock' : 'lock'} label={selected.locked ? 'Unlock element' : 'Lock element'} onClick={toggleSelectedLock} />
                     </>
                 ) : selected && ['rect', 'line', 'boxes'].includes(selected.type) ? (
@@ -1554,7 +1544,6 @@ export default function CanvasEditor({
                             </label>}
                         </div>, true)}
                         {popoverButton('position', 'Position', 'position', <div className="grid grid-cols-2 gap-2">{(['x', 'y', 'w', 'h'] as const).map((key) => <label key={key} className="text-xs text-muted-text">{key.toUpperCase()} (mm)<Input type="number" step={0.1} min={key === 'w' || key === 'h' ? 1 : 0} max={key === 'x' || key === 'w' ? 210 : 297} value={selected[key]} onChange={(event) => applyToolbarChange({ [key]: Math.round(Number(event.target.value) * 10) / 10 })} className="mt-1 h-8 px-2" /></label>)}</div>, true)}
-                        {popoverButton('layers', 'Layer order', 'layers', <div className="grid grid-cols-2 gap-2">{([['front', 'To front'], ['forward', 'Forward'], ['backward', 'Backward'], ['back', 'To back']] as const).map(([direction, label]) => <Button key={direction} type="button" size="sm" variant="outline" onClick={() => { reorderSelection(direction); setToolbarPopover(null); }}>{label}</Button>)}</div>, true)}
                         <EditorIconButton icon={selected.locked ? 'unlock' : 'lock'} label={selected.locked ? 'Unlock element' : 'Lock element'} onClick={toggleSelectedLock} />
                     </>
                 ) : null}
@@ -1592,12 +1581,11 @@ export default function CanvasEditor({
                         </>}
                         <span className="w-full border-t border-border" />
                         {popoverButton('position', 'Position', 'position', <div className="grid grid-cols-2 gap-2">{(['x', 'y', 'w', 'h'] as const).map((key) => <label key={key} className="text-xs text-muted-text">{key.toUpperCase()} (mm)<Input type="number" step={0.1} min={key === 'w' || key === 'h' ? 1 : 0} max={key === 'x' || key === 'w' ? 210 : 297} value={selected[key]} onChange={(event) => applyToolbarChange({ [key]: Math.round(Number(event.target.value) * 10) / 10 })} className="mt-1 h-8 px-2" /></label>)}</div>)}
-                        {popoverButton('layers', 'Layer order', 'layers', <div className="grid grid-cols-2 gap-2">{([['front', 'To front'], ['forward', 'Forward'], ['backward', 'Backward'], ['back', 'To back']] as const).map(([direction, label]) => <Button key={direction} type="button" size="sm" variant="outline" onClick={() => { reorderSelection(direction); setToolbarPopover(null); }}>{label}</Button>)}</div>)}
                     </div>}
                 </div>}
             </div>
 
-            <div className={classNames('flex items-stretch', isFullscreen ? 'min-h-0 flex-1' : 'min-h-[calc(100vh-7rem)]')}>
+            <div className="flex min-h-[calc(100vh-7rem)] items-stretch">
                 <nav className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-border bg-surface py-2" role="tablist" aria-label="Editor tools">
                     {([
                         ['elements', 'Elements', 'shape'],
@@ -1605,7 +1593,6 @@ export default function CanvasEditor({
                         ['shapes', 'Shapes', 'shape'],
                         ['images', 'Images', 'image'],
                         ['blocks', 'Blocks', 'block'],
-                        ['layers', 'Layers', 'layers'],
                     ] as const).map(([tab, label, icon]) => (
                         <button key={tab} type="button" role="tab" aria-selected={leftTab === tab} aria-label={label} title={label}
                             onClick={() => setLeftTab(leftTab === tab ? null : tab)}
@@ -1635,19 +1622,10 @@ export default function CanvasEditor({
                         {imageLibrary.map((assetId) => <button key={assetId} type="button" draggable onDragStart={(event) => { event.dataTransfer.setData('application/x-eqms-canvas', `image:${assetId}`); event.dataTransfer.effectAllowed = 'copy'; }} onClick={() => addElement('image', undefined, assetId)} className="block w-full truncate rounded-md border border-border px-2 py-2 text-left text-xs text-ink hover:bg-background">{assetId === 'uum-logo' ? 'UUM logo' : `Image ${assetId.slice(0, 8)}`}</button>)}
                     </div>}
                     {leftTab === 'blocks' && <div className="space-y-2">{STARTER_BLOCKS.filter((block) => block.canvas === canvas).map((block) => <button key={block.label} type="button" onClick={() => insertStarterBlock(block)} className="w-full rounded-lg border border-border px-3 py-2 text-left text-xs font-semibold text-ink hover:border-primary hover:bg-primary-tint">{block.label}</button>)}</div>}
-                    {leftTab === 'layers' && <div className="space-y-3">
-                        <p className="text-xs text-muted-text">Select a layer to reach overlapping elements, or Alt-click the canvas to cycle through them.</p>
-                        <div className="grid grid-cols-2 gap-1">{([['front', 'To front'], ['forward', 'Forward'], ['backward', 'Backward'], ['back', 'To back']] as const).map(([direction, label]) => <button key={direction} type="button" disabled={selectedIds.length === 0} onClick={() => reorderSelection(direction)} className="rounded border border-border px-2 py-2 text-[10px] font-semibold disabled:opacity-40">{label}</button>)}</div>
-                        <div className="space-y-1">{[...elements].reverse().map((element) => <div key={element.id} className={classNames('flex items-center gap-1 rounded border p-1', selectedIds.includes(element.id) ? 'border-primary bg-primary-tint' : 'border-border')}>
-                            <button type="button" onClick={() => selectElement(element.id)} className="min-w-0 flex-1 truncate px-1 py-1 text-left text-[11px] font-medium">{element.content?.slice(0, 24) || `${element.type === 'boxes' ? 'Writing boxes' : element.type} ${elements.filter((item) => item.type === element.type).indexOf(element) + 1}`}{element.groupId ? ' · group' : ''}</button>
-                            <button type="button" aria-label={element.hidden ? 'Show layer' : 'Hide layer'} title={element.hidden ? 'Show layer' : 'Hide layer'} onClick={() => commit({ ...document, [canvas]: { elements: elements.map((item) => item.id === element.id ? { ...item, hidden: !item.hidden } : item) } })} className="px-1 text-xs">{element.hidden ? '○' : '●'}</button>
-                            <button type="button" aria-label={element.locked ? 'Unlock layer' : 'Lock layer'} title={element.locked ? 'Unlock layer' : 'Lock layer'} onClick={() => commit({ ...document, [canvas]: { elements: elements.map((item) => item.id === element.id ? { ...item, locked: !item.locked } : item) } })} className="px-1 text-xs">{element.locked ? '🔒' : '◇'}</button>
-                        </div>)}</div>
-                    </div>}
                 </aside>}
                 {false && <aside aria-label="Legacy elements panel">
                     <div className="flex gap-2" role="tablist" aria-label="Editor sidebar">
-                        {(['elements', 'layers'] as const).map((tab) => (
+                        {(['elements'] as const).map((tab) => (
                             <button key={tab} type="button" role="tab" aria-selected={leftTab === tab} onClick={() => setLeftTab(tab)}
                                 className={classNames('rounded-lg px-3 py-2 text-xs font-semibold capitalize', leftTab === tab ? 'bg-primary text-surface' : 'bg-background text-muted-text')}>
                                 {tab}
@@ -1745,40 +1723,6 @@ export default function CanvasEditor({
                         </div>
                     </section>
                     </div>}
-                    {leftTab === 'layers' && <div className="space-y-3">
-                        <div>
-                            <h2 className="text-sm font-bold text-ink">Layers</h2>
-                            <p className="mt-1 text-xs text-muted-text">Topmost elements appear first.</p>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1">
-                            {([
-                                ['front', 'To front'],
-                                ['forward', 'Forward'],
-                                ['backward', 'Backward'],
-                                ['back', 'To back'],
-                            ] as const).map(([direction, label]) => (
-                                <button key={direction} type="button" disabled={selectedIds.length === 0} onClick={() => reorderSelection(direction)}
-                                    className="rounded border border-border px-2 py-1 text-[10px] font-semibold disabled:opacity-40">{label}</button>
-                            ))}
-                        </div>
-                        <div className="space-y-1">
-                            {[...elements].reverse().map((element) => (
-                                <div key={element.id} className={classNames('flex items-center gap-1 rounded border p-1', selectedIds.includes(element.id) ? 'border-primary bg-primary-tint' : 'border-border')}>
-                                    <button type="button" onClick={() => selectElement(element.id)} className="min-w-0 flex-1 truncate text-left text-[11px] font-medium">
-                                        {element.content?.slice(0, 24) || element.type}{element.groupId ? ' · group' : ''}
-                                    </button>
-                                    <button type="button" aria-label={element.hidden ? 'Show layer' : 'Hide layer'} title={element.hidden ? 'Show' : 'Hide'} onClick={() => commit({
-                                        ...document,
-                                        [canvas]: { elements: elements.map((item) => item.id === element.id ? { ...item, hidden: !item.hidden } : item) },
-                                    })} className="px-1 text-[10px]">{element.hidden ? '○' : '●'}</button>
-                                    <button type="button" aria-label={element.locked ? 'Unlock layer' : 'Lock layer'} title={element.locked ? 'Unlock' : 'Lock'} onClick={() => commit({
-                                        ...document,
-                                        [canvas]: { elements: elements.map((item) => item.id === element.id ? { ...item, locked: !item.locked } : item) },
-                                    })} className="px-1 text-[10px]">{element.locked ? '🔒' : '◇'}</button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>}
                     {selectedIds.length > 1 && <section className="space-y-2 border-t border-border pt-3">
                         <h3 className="text-[11px] font-bold uppercase tracking-wide text-muted-text">Selection ({selectedIds.length})</h3>
                         <div className="grid grid-cols-3 gap-1">
@@ -1799,8 +1743,8 @@ export default function CanvasEditor({
                     {selectedIds.length === 1 && selected?.groupId && <button type="button" onClick={toggleGroup} className="w-full rounded border border-border px-2 py-2 text-xs font-semibold">Ungroup selection</button>}
                 </aside>}
 
-                <section ref={canvasSectionRef} className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background" aria-label="Template canvas">
-                    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-10">
+                <section ref={canvasSectionRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background" aria-label="Template canvas">
+                    <div className="flex min-h-0 flex-1 items-start justify-start overflow-auto p-10">
                         <div className="relative mx-auto" style={{ width: scaledWidth, height: scaledHeight }}>
                             <div
                                 ref={pageRef}
@@ -1846,32 +1790,6 @@ export default function CanvasEditor({
                                 onDragOver={(event) => event.preventDefault()}
                                 onDrop={dropPaletteItem}
                             >
-                                {canvas === 'inner' && (
-                                    <div
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute left-0 right-0 flex items-center justify-center bg-transparent text-center text-sm font-medium text-muted-text"
-                                        style={{
-                                            top: document.page.margins.top * 10 * MM_TO_PX,
-                                            height: Math.max(0, (297 - document.page.margins.top * 10 - document.page.margins.bottom * 10) * MM_TO_PX),
-                                        }}
-                                    >
-                                        <div className="w-full max-w-xl px-8 text-left opacity-50">
-                                            <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wide">Question layout preview</div>
-                                            <div style={{ fontSize: `${document.page.fontSize}pt`, lineHeight: document.page.lineSpacing }}>
-                                                <div className="flex items-start" style={{ marginTop: document.questions.spaceBeforeQuestionMm * MM_TO_PX }}>
-                                                    <span className="shrink-0">{previewQuestionLabel}</span>
-                                                    <span className="shrink-0" style={{ width: `${document.questions.questionNumberGapMm}mm` }} />
-                                                    <span>Explain the purpose of an assessment.</span>
-                                                </div>
-                                                <div className="flex items-start" style={{ marginTop: document.questions.spaceBeforePartMm * MM_TO_PX, marginLeft: '6mm' }}>
-                                                    <span className="shrink-0">{previewPartLabel}</span>
-                                                    <span className="shrink-0" style={{ width: `${document.questions.questionNumberGapMm}mm` }} />
-                                                    <span>Give one relevant example.</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
                                 {marginsEnabled && (
                                     <>
                                         <div className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-primary" style={{ top: document.page.margins.top * 10 * MM_TO_PX }} />
@@ -1978,8 +1896,8 @@ export default function CanvasEditor({
                         </div>
                     </div>
                     <footer className="flex h-12 shrink-0 items-center justify-between gap-2 border-t border-border bg-surface px-3">
-                        <div className="flex h-8 items-center rounded-md border border-border p-0.5" role="tablist" aria-label="Template page">
-                            {([['cover', 'Cover'], ['inner', 'Inner pages']] as const).map(([key, label]) => (
+                        <div className="flex h-8 items-center rounded-md border border-border p-0.5" role="tablist" aria-label="Template sections">
+                            {([['cover', 'Cover'], ['inner', 'Header & Footer']] as const).map(([key, label]) => (
                                 <button key={key} type="button" role="tab" aria-selected={canvas === key} onClick={() => { setCanvas(key); selectElement(null); }}
                                     className={classNames('h-7 rounded px-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', canvas === key ? 'bg-primary text-surface' : 'text-muted-text hover:bg-background')}>{label}</button>
                             ))}
@@ -1994,7 +1912,7 @@ export default function CanvasEditor({
                             <EditorIconButton icon="minus" label="Zoom out" onClick={() => setManualZoom(Math.max(0.25, Math.round((zoom - 0.05) * 100) / 100))} />
                             <button type="button" title="Reset zoom to 100%" aria-label={`Zoom ${Math.round(zoom * 100)} percent; reset to 100%`} onClick={() => setManualZoom(1)} className="min-w-12 rounded px-1 text-center text-xs font-medium text-muted-text hover:bg-background">{Math.round(zoom * 100)}%</button>
                             <EditorIconButton icon="plus" label="Zoom in" onClick={() => setManualZoom(Math.min(3, Math.round((zoom + 0.05) * 100) / 100))} />
-                            <EditorIconButton icon="fit" label="Fit to width" title="Fit page to workspace width" onClick={fitToWidth} />
+                            <EditorIconButton icon="fit" label="Fit page" title="Fit page within the workspace" onClick={fitToWidth} />
                         </div>
                     </footer>
                     {notice && <p className="border-t border-border bg-warning-bg px-4 py-2 text-xs text-warning" role="status">{notice}</p>}
@@ -2196,40 +2114,6 @@ export default function CanvasEditor({
                     )}
                 </aside>}
             </div>
-            {showShortcuts && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/40 p-4" role="presentation" onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) setShowShortcuts(false);
-                }}>
-                    <section role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-[var(--surface-shadow)]">
-                        <div className="mb-4 flex items-center justify-between">
-                            <h2 id="shortcuts-title" className="text-lg font-bold text-ink">Keyboard shortcuts</h2>
-                            <button type="button" onClick={() => setShowShortcuts(false)} aria-label="Close shortcuts" className="rounded px-2 py-1 text-muted-text hover:bg-background">✕</button>
-                        </div>
-                        <dl className="space-y-2 text-sm">
-                            {[
-                                ['Ctrl/Cmd + C', 'Copy selected elements'],
-                                ['Ctrl/Cmd + V', 'Paste on the active page'],
-                                ['Ctrl/Cmd + D', 'Duplicate selected element'],
-                                ['Ctrl/Cmd + G', 'Group or ungroup selected elements'],
-                                ['Ctrl/Cmd + Z', 'Undo'],
-                                ['Ctrl/Cmd + Shift + Z / Ctrl + Y', 'Redo'],
-                                ['Delete / Backspace', 'Delete selected elements'],
-                                ['Arrow keys', 'Nudge by 1 mm'],
-                                ['Shift + Arrow keys', 'Nudge by 5 mm'],
-                                ['Shift + click / drag', 'Add to selection / marquee select'],
-                                ['Double-click text', 'Edit text in place'],
-                                ['Escape', 'Clear selection or exit text editing'],
-                            ].map(([shortcut, action]) => (
-                                <div key={shortcut} className="flex items-center justify-between gap-4">
-                                    <dt className="font-medium text-ink">{action}</dt>
-                                    <dd className="shrink-0 rounded bg-background px-2 py-1 font-mono text-xs text-muted-text">{shortcut}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                        <Button type="button" className="mt-5 w-full" onClick={() => setShowShortcuts(false)}>Close</Button>
-                    </section>
-                </div>
-            )}
             <div className="sr-only" aria-live="polite">{notice}</div>
         </div>
     );

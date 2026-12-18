@@ -156,7 +156,9 @@ export default function Index() {
                                                 </td>
                                                 <td className="px-5 py-4 whitespace-nowrap">{formatDate(paper.examinationDate)}</td>
                                                 <td className="px-5 py-4">
-                                                    <span className="rounded-full border border-teal-700 bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white">{formatStatus(paper.status)}</span>
+                                                    <span className="inline-flex rounded-full border border-emerald-300/40 bg-gradient-to-r from-emerald-500 to-teal-600 px-2.5 py-1 text-xs font-semibold text-white shadow-[0_0_12px_rgba(16,185,129,0.22)]">
+                                                        {formatStatus(paper.status)}
+                                                    </span>
                                                 </td>
                                                 <td className="px-5 py-4 whitespace-nowrap">{paper.lastGeneratedAt ? formatDate(paper.lastGeneratedAt) : 'Not generated'}</td>
                                                 <td className="px-5 py-4 whitespace-nowrap">
