@@ -264,7 +264,7 @@ export default function Landing() {
 
             <section id="features" className="landing-features" aria-labelledby="features-title">
                 <div className="landing-features-heading">
-                    <h2 id="features-title" data-scroll-reveal>{t('Prepare exam better here!')}</h2>
+                    <h2 id="features-title" data-scroll-reveal>{t('Prepare exam better')}</h2>
                     <p data-scroll-reveal>{t('Course context, questions, and examination papers in one academic workspace.')}</p>
                     <figure className="landing-features-photo" data-scroll-reveal>
                         <img

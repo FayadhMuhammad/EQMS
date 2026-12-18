@@ -3428,6 +3428,13 @@ header.sticky button[data-slot="button"]:hover {
         line-height: 1.55;
     }
 
+    .landing-eyebrow,
+    .landing-hero h1,
+    .landing-hero-copy {
+        position: relative;
+        top: -2.25rem;
+    }
+
     .landing-nav {
         top: 0.75rem;
         width: calc(100% - 1.25rem);
@@ -3488,6 +3495,8 @@ header.sticky button[data-slot="button"]:hover {
     }
 
     .landing-hero-actions {
+        position: relative;
+        top: 2.25rem;
         width: 100%;
         flex-direction: column;
     }
