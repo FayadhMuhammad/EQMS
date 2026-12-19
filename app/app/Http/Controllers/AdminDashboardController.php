@@ -56,7 +56,7 @@ class AdminDashboardController extends Controller
             ],
             [
                 'label' => 'Margins',
-                'value' => 'Top '.$margins['top'].', right '.$margins['right'].', bottom '.$margins['bottom'].', left '.$margins['left'].' cm',
+                'value' => 'Top '.$margins['top'].' cm, Right '.$margins['right']." cm\nBottom ".$margins['bottom'].' cm, Left '.$margins['left'].' cm',
             ],
             [
                 'label' => 'Line spacing',

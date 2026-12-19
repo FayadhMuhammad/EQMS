@@ -184,9 +184,6 @@ export default function Dashboard() {
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
                 <header className="mb-6">
                     <h1 className="text-3xl font-semibold tracking-tight text-navy sm:text-4xl">Dashboard</h1>
-                    <p className="mt-2 text-sm leading-6 text-muted-text">
-                        Live overview of the question bank and lecturer papers generated with system templates.
-                    </p>
                 </header>
 
                 {flash?.success && (
@@ -489,7 +486,6 @@ export default function Dashboard() {
                                         </h3>
                                         <p className="mt-1 text-xs text-muted-text">
                                             Updated {template.updatedAt ? formatDate(template.updatedAt) : 'date unavailable'}
-                                            {template.editor ? ` by ${template.editor}` : ''}
                                         </p>
                                     </div>
                                     <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-primary shadow-sm" aria-hidden="true">
@@ -505,7 +501,7 @@ export default function Dashboard() {
                                         {template.settings.map((setting) => (
                                             <div key={setting.label} className="admin-dashboard-card min-w-0 rounded-lg border border-border bg-surface px-3.5 py-3">
                                                 <dt className="text-xs font-medium text-muted-text">{setting.label}</dt>
-                                                <dd className="mt-1.5 break-words text-sm font-medium text-ink">{setting.value || 'Not set'}</dd>
+                                                <dd className="mt-1.5 break-words whitespace-pre-line text-sm font-medium text-ink">{setting.value || 'Not set'}</dd>
                                             </div>
                                         ))}
                                     </dl>

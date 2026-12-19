@@ -157,6 +157,7 @@ class AdminDashboardTest extends TestCase
                 ->where('template.editor', $this->admin->name)
                 ->where('template.settings.0.label', 'Font')
                 ->where('template.settings.0.value', 'Helvetica, 12 pt')
+                ->where('template.settings.1.value', "Top 2.5 cm, Right 2.1 cm\nBottom 2.5 cm, Left 2.1 cm")
                 ->where('template.settings.3.label', 'Answer space per mark')
                 ->where(
                     'template.previewUrl',
