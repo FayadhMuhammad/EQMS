@@ -311,6 +311,54 @@ class LecturerAssignmentTest extends TestCase
                 ->where('workspaceNotifications.items.0.href', '/lecturer/dashboard#assignments'));
     }
 
+    public function test_dashboard_marks_overdue_active_work_and_keeps_completed_work_visible(): void
+    {
+        $lecturer = $this->createUser('overduedashboardlecturer', 'lecturer');
+        $course = Course::create(['code' => 'LATE303', 'title' => 'Overdue Dashboard Course']);
+        $overdueAssignment = LecturerAssignment::query()->create([
+            'title' => 'Overdue paper',
+            'lecturer_id' => $lecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'FINAL EXAMINATION',
+            'instructions' => 'Complete the paper.',
+            'due_at' => today()->subDay()->toDateString(),
+            'status' => 'in_progress',
+        ]);
+        $dueTodayAssignment = LecturerAssignment::query()->create([
+            'title' => 'Due today paper',
+            'lecturer_id' => $lecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'QUIZ',
+            'instructions' => 'Complete today.',
+            'due_at' => today()->toDateString(),
+            'status' => 'assigned',
+        ]);
+        $completedAssignment = LecturerAssignment::query()->create([
+            'title' => 'Completed paper',
+            'lecturer_id' => $lecturer->id,
+            'course_id' => $course->id,
+            'exam_type' => 'MIDTERM EXAMINATION',
+            'instructions' => 'Approved paper.',
+            'due_at' => today()->subDay()->toDateString(),
+            'status' => 'completed',
+        ]);
+
+        $this->actingAs($lecturer)
+            ->get(route('lecturer.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Lecturer/Dashboard')
+                ->where('summary.activeAssignments', 2)
+                ->where('summary.completed', 1)
+                ->has('assignments', 3)
+                ->where('assignments.0.id', $overdueAssignment->id)
+                ->where('assignments.0.isOverdue', true)
+                ->where('assignments.1.id', $dueTodayAssignment->id)
+                ->where('assignments.1.isOverdue', false)
+                ->where('assignments.2.id', $completedAssignment->id)
+                ->where('assignments.2.isOverdue', false));
+    }
+
     public function test_lecturer_notifications_include_new_assignments_and_upcoming_deadlines(): void
     {
         $lecturer = $this->createUser('deadlinelecturer', 'lecturer');

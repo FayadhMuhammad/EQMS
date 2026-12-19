@@ -46,6 +46,8 @@ interface DashboardProps {
     flash: { error?: string | null; success?: string | null; warning?: string | null };
 }
 
+const GENERATED_PAPERS_CHART_MAX = 10;
+
 function formatDate(value: string | null): string {
     if (!value) return 'Date unavailable';
 
@@ -125,7 +127,6 @@ export default function Dashboard() {
                 : 'No papers generated yet',
         },
     ];
-    const trendMax = Math.max(...analytics.generatedTrend.map((item) => item.value), 1);
     const courseMax = Math.max(...analytics.questionsByCourse.map((item) => item.value), 1);
     const paperStatusTotal = analytics.paperStatuses.reduce((total, item) => total + item.value, 0);
     const knownPaperStatusColors: Record<string, string> = {
@@ -314,10 +315,13 @@ export default function Dashboard() {
                             {analytics.generatedTrend.map((item) => (
                                 <div key={item.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
                                     <span className="text-xs font-semibold text-ink">{item.value}</span>
-                                    <div className="admin-dashboard-chart-track flex h-36 w-full items-end rounded-lg px-1.5 pb-1">
+                                    <div className="admin-dashboard-chart-track flex h-36 w-full items-end rounded-lg px-1.5 pt-1">
                                         <div
-                                            className="admin-dashboard-chart-bar w-full rounded-md bg-primary transition-[height] duration-500"
-                                            style={{ height: `${Math.max((item.value / trendMax) * 100, item.value ? 8 : 6)}%` }}
+                                            className="admin-dashboard-chart-bar w-full rounded-t-md rounded-b-none bg-primary transition-[height] duration-500"
+                                            style={{
+                                                height: `${Math.min(Math.max(item.value, 0) / GENERATED_PAPERS_CHART_MAX, 1) * 100}%`,
+                                                minHeight: 0,
+                                            }}
                                             title={`${item.value} paper${item.value === 1 ? '' : 's'} on ${item.date}`}
                                         />
                                     </div>

@@ -149,7 +149,7 @@ export default function Login() {
                                     visible={showPassword}
                                     label={t('password')}
                                     onToggle={() => setShowPassword((visible) => !visible)}
-                                    className="h-11 w-11 shrink-0 rounded-none border-0 border-l border-border bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-background focus-visible:z-10 focus-visible:ring-0"
+                                    className="h-11 w-11 shrink-0 rounded-none border-0 bg-transparent p-0 shadow-none hover:translate-y-0 hover:bg-background focus-visible:z-10 focus-visible:ring-0"
                                 />
                             </div>
                             {errors.password ? (

@@ -15,6 +15,7 @@ class LecturerDashboardController extends Controller
         $user = $request->user();
         $courseCodeColumn = Schema::hasColumn('courses', 'code') ? 'code' : 'course_code';
         $courseTitleColumn = Schema::hasColumn('courses', 'title') ? 'title' : 'course_name';
+        $activeStatuses = ['assigned', 'in_progress', 'revision_requested'];
         $assignments = LecturerAssignment::query()
             ->where('lecturer_id', $user->id)
             ->with(['course', 'examination'])
@@ -25,14 +26,10 @@ class LecturerDashboardController extends Controller
             ->get();
 
         $activeAssignments = $assignments->filter(
-            fn (LecturerAssignment $assignment): bool => in_array(
-                $assignment->status,
-                ['assigned', 'in_progress', 'revision_requested'],
-                true,
-            ),
+            fn (LecturerAssignment $assignment): bool => in_array($assignment->status, $activeStatuses, true),
         );
         $assignmentCards = $assignments
-            ->map(function (LecturerAssignment $assignment) use ($courseCodeColumn, $courseTitleColumn): array {
+            ->map(function (LecturerAssignment $assignment) use ($courseCodeColumn, $courseTitleColumn, $activeStatuses): array {
                 $paper = $assignment->examination;
                 if ($paper && (
                     (int) $paper->creator_id !== (int) $assignment->lecturer_id
@@ -48,6 +45,8 @@ class LecturerDashboardController extends Controller
                     'examType' => $assignment->exam_type,
                     'dueAt' => $assignment->due_at?->format('Y-m-d'),
                     'status' => $assignment->status,
+                    'isOverdue' => $assignment->due_at?->lt(today())
+                        && in_array($assignment->status, $activeStatuses, true),
                     'paperId' => $paper?->id,
                     'instructions' => $assignment->instructions,
                 ];
