@@ -604,7 +604,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $response = $this->post('/logout');
 
-        $response->assertRedirect('/');
+        $response->assertRedirect('/login');
         $this->assertGuest();
     }
 
@@ -626,7 +626,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
             ->assertHeader('Expires', '0');
         $this->assertStringContainsString('no-store', (string) $dashboardResponse->headers->get('Cache-Control'));
 
-        $logoutResponse = $this->post('/logout')->assertRedirect('/');
+        $logoutResponse = $this->post('/logout')->assertRedirect('/login');
         $this->assertStringContainsString('no-store', (string) $logoutResponse->headers->get('Cache-Control'));
 
         $this->get('/admin/dashboard')->assertRedirect('/login');

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as GoogleUser;
 use Mockery;
 use Tests\TestCase;
@@ -146,6 +147,54 @@ class GoogleAuthenticationTest extends TestCase
 
         $this->assertGuest();
         $this->assertDatabaseMissing('users', ['email' => 'unknown.google@example.edu']);
+    }
+
+    public function test_google_callback_shows_retry_message_when_oauth_state_is_invalid(): void
+    {
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('user')
+            ->once()
+            ->andThrow(new InvalidStateException());
+        Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
+
+        $this->withSession(['google_auth_intent' => 'register'])
+            ->get('/auth/google/callback')
+            ->assertRedirect('/register')
+            ->assertSessionHas('error', 'Google sign-in expired or could not be verified. Please try again.');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_google_registration_explains_when_email_is_linked_to_another_google_account(): void
+    {
+        $lecturerRole = Role::create(['name' => 'lecturer', 'display_name' => 'Lecturer']);
+        $existingUser = User::create([
+            'name' => 'existinglecturer',
+            'email' => 'existing.lecturer@example.edu',
+            'google_id' => 'previous-google-account',
+            'password' => Hash::make('ExistingPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $existingUser->id, 'role_id' => $lecturerRole->id]);
+
+        $this->mockGoogleUser(GoogleUser::fake([
+            'id' => 'different-google-account',
+            'name' => 'Existing Lecturer',
+            'email' => 'existing.lecturer@example.edu',
+            'email_verified' => true,
+        ]));
+
+        $this->withSession(['google_auth_intent' => 'register'])
+            ->get('/auth/google/callback')
+            ->assertRedirect('/register')
+            ->assertSessionHas(
+                'error',
+                'This email is already linked to a different Google account. Use the Google account linked to your EQMS account or sign in with your password.'
+            );
+
+        $this->assertGuest();
+        $this->assertSame('previous-google-account', $existingUser->fresh()->google_id);
     }
 
     public function test_authenticated_lecturer_visiting_the_landing_page_is_sent_to_the_dashboard(): void

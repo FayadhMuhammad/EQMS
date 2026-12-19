@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Illuminate\Auth\Events\PasswordReset;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -133,7 +134,7 @@ class AuthController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->route('login');
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -346,7 +347,14 @@ class AuthController extends Controller
             );
         }
 
-        $googleUser = Socialite::driver('google')->user();
+        try {
+            $googleUser = Socialite::driver('google')->user();
+        } catch (InvalidStateException) {
+            return redirect()->route($fallbackRoute)->with(
+                'error',
+                'Google sign-in expired or could not be verified. Please try again.'
+            );
+        }
         $googleId = trim((string) $googleUser->getId());
         $email = Str::lower(trim((string) $googleUser->getEmail()));
         $emailVerified = filter_var(
@@ -438,7 +446,7 @@ class AuthController extends Controller
             return redirect()->route($fallbackRoute)->with(
                 'error',
                 $intent === 'register'
-                    ? 'This Google account cannot be linked to an existing account. Contact an administrator for assistance.'
+                    ? 'This email is already linked to a different Google account. Use the Google account linked to your EQMS account or sign in with your password.'
                     : 'No active EQMS account is linked to this Google account. Please register first or contact an administrator.'
             );
         }
