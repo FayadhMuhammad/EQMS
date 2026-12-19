@@ -390,7 +390,9 @@ export default function Dashboard() {
                                                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                                                         style={{ backgroundColor: paperStatusColors[item.label.toLowerCase().replace(/\s+/g, '_')] }}
                                                     />
-                                                    <span className="truncate">{item.label}</span>
+                                                    <span className="truncate">
+                                                        {item.label === 'Generated' ? 'Awaiting submission' : item.label}
+                                                    </span>
                                                 </span>
                                                 <span className="shrink-0 font-semibold text-surface">{item.value}</span>
                                             </li>
