@@ -529,17 +529,33 @@ export default function Edit() {
         });
     };
 
+    const paperActions = (className: string) => (
+        <div className={className}>
+            <Button type="button" variant="outline" disabled={saving || !dirty || !state.details.courseId || questionCount > MAX_PAPER_QUESTIONS} onClick={save}>
+                {saving ? 'Saving…' : 'Save'}
+            </Button>
+            <form onSubmit={generatePaper}>
+                <span className="group relative inline-flex">
+                    <Button type="submit" disabled={!paper || dirty || generating || Boolean(emptySection) || questionCount === 0 || questionCount > MAX_PAPER_QUESTIONS} className="bg-primary !text-surface hover:bg-primary-hover">
+                        {generating ? 'Generating…' : 'Generate PDF'}
+                    </Button>
+                    {downloadBlockedReason && <span className="pointer-events-none absolute right-0 top-full z-20 mt-1 hidden max-w-64 rounded bg-navy px-2 py-1 text-xs text-surface group-hover:block">{downloadBlockedReason}</span>}
+                </span>
+            </form>
+        </div>
+    );
+
     return (
         <main className="workspace-page no-card-lift min-h-dvh flex-1 bg-background text-ink">
             <LecturerNavigation />
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                 <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
-                    <div className="min-w-0 pl-12 sm:pl-0">
+                    <div className="min-w-0">
                         <Link
                             href="/lecturer/exam-papers"
                             aria-label="Back to exam papers"
                             title="Back"
-                            className="-ml-5 mb-1 flex size-11 items-center justify-center text-muted-text transition-colors hover:text-primary sm:-ml-3 sm:size-7"
+                            className="mb-1 flex size-11 items-center justify-start text-muted-text transition-colors hover:text-primary sm:-ml-3 sm:size-7 sm:justify-center"
                         >
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5 sm:size-4">
                                 <path d="m15 18-6-6 6-6M9 12h11" />
@@ -566,17 +582,7 @@ export default function Edit() {
                         )}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" disabled={saving || !dirty || !state.details.courseId || questionCount > MAX_PAPER_QUESTIONS} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
-                        <form
-                            onSubmit={generatePaper}
-                        >
-                            <span className="group relative inline-flex">
-                                <Button type="submit" disabled={!paper || dirty || generating || Boolean(emptySection) || questionCount === 0 || questionCount > MAX_PAPER_QUESTIONS} className="bg-primary !text-surface hover:bg-primary-hover">
-                                    {generating ? 'Generating…' : 'Generate PDF'}
-                                </Button>
-                                {downloadBlockedReason && <span className="pointer-events-none absolute right-0 top-full z-20 mt-1 hidden max-w-64 rounded bg-navy px-2 py-1 text-xs text-surface group-hover:block">{downloadBlockedReason}</span>}
-                            </span>
-                        </form>
+                        {paperActions('hidden items-center gap-2 sm:flex')}
                         {latestPdf && (
                             <button
                                 type="button"
@@ -884,27 +890,29 @@ export default function Edit() {
                                 );
                             })}
                             {visibleQuestions.length > 0 && (
-                                <nav className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5" aria-label="Question bank pages">
-                                    <span className="text-xs text-muted-text">
+                                <nav className="col-span-full flex flex-col gap-3 rounded-lg border border-border bg-background px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between" aria-label="Question bank pages">
+                                    <span className="text-center text-xs text-muted-text sm:text-left">
                                         Showing {currentQuestionPage * QUESTION_PAGE_SIZE + 1}–{Math.min((currentQuestionPage + 1) * QUESTION_PAGE_SIZE, visibleQuestions.length)} of {visibleQuestions.length} questions
                                     </span>
-                                    <div className="flex items-center gap-2">
+                                    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex">
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="sm"
+                                            className="h-9 w-full justify-center px-2 text-xs sm:w-20"
                                             disabled={currentQuestionPage === 0}
                                             onClick={() => setQuestionPage((page) => Math.max(0, page - 1))}
                                         >
                                             Previous
                                         </Button>
-                                        <span className="min-w-16 text-center text-xs font-medium text-ink">
+                                        <span className="min-w-[4.5rem] text-center text-xs font-medium text-ink">
                                             Page {currentQuestionPage + 1} of {questionPageCount}
                                         </span>
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="sm"
+                                            className="h-9 w-full justify-center px-2 text-xs sm:w-20"
                                             disabled={currentQuestionPage >= questionPageCount - 1}
                                             onClick={() => setQuestionPage((page) => Math.min(questionPageCount - 1, page + 1))}
                                         >
@@ -1050,7 +1058,8 @@ export default function Edit() {
                             </div>
                     </section>
 
-                                    </div>
+                        {paperActions('order-3 flex justify-end gap-2 sm:hidden')}
+                    </div>
             </div>
 
             {generating && (

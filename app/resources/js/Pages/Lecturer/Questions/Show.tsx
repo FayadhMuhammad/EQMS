@@ -59,8 +59,12 @@ export default function Show() {
         <main className="workspace-page flex-1 bg-background text-ink">
             <LecturerNavigation />
             <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-                <Link href="/lecturer/questions" className="text-sm font-medium text-primary hover:text-navy">
-                    ← Back to Question Bank
+                <Link
+                    href="/lecturer/questions"
+                    aria-label="Back to Question Bank"
+                    className="inline-flex items-center text-xl font-medium text-primary hover:text-navy"
+                >
+                    ←
                 </Link>
 
                 {flash?.success && (

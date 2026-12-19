@@ -23,9 +23,21 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
         'x-inertia',
         'x-inertia-version',
         'x-eqms-next-page',
+        'referer',
     ]) {
         const value = request.headers.get(name);
         if (value) headers.set(name, value);
+    }
+    const referer = headers.get('referer');
+    if (referer) {
+        try {
+            const refererUrl = new URL(referer);
+            if (refererUrl.origin !== request.nextUrl.origin) {
+                headers.delete('referer');
+            }
+        } catch {
+            headers.delete('referer');
+        }
     }
     headers.set('Accept', headers.get('Accept') ?? 'application/json');
     headers.set('X-Requested-With', 'XMLHttpRequest');

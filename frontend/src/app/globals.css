@@ -2149,6 +2149,7 @@ main {
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
+    -webkit-text-stroke: 0.65px rgb(8 10 15 / 0.85);
     text-shadow: 0 1px 5px rgb(0 0 0 / 0.35);
 }
 
@@ -3517,6 +3518,12 @@ header.sticky button[data-slot="button"]:hover {
         font-size: clamp(1.875rem, 8vw, 2.5rem);
     }
 
+    .landing-eyebrow {
+        font-size: clamp(0.65rem, 3.6vw, 0.9rem);
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+    }
+
     .landing-hero-copy {
         font-size: clamp(0.875rem, 3.8vw, 1rem);
         line-height: 1.55;
@@ -4090,4 +4097,31 @@ textarea {
 
 :root[data-theme="dark"] .workspace-page .eqms-sidebar-surface :is(h1, h2, h3, h4, h5, h6) {
     color: var(--sidebar-text);
+}
+
+:root[data-theme="dark"] main.workspace-page .eqms-lecturer-dashboard-hero {
+    border: 1px solid rgb(var(--primary-rgb) / 0.14);
+    box-shadow: var(--surface-relief-shadow);
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+@media (hover: hover) {
+    :root[data-theme="dark"] main.workspace-page .eqms-lecturer-dashboard-hero:hover {
+        border-color: rgb(var(--primary-rgb) / 0.82);
+        background: linear-gradient(
+            125deg,
+            color-mix(in srgb, var(--sidebar-background) 82%, var(--primary)),
+            var(--sidebar-background)
+        );
+        box-shadow:
+            var(--surface-relief-shadow-hover),
+            0 0 0 1px rgb(var(--primary-rgb) / 0.24),
+            0 0 30px rgb(var(--primary-rgb) / 0.32);
+    }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :root[data-theme="dark"] main.workspace-page .eqms-lecturer-dashboard-hero:hover {
+        transform: translateY(-2px);
+    }
 }

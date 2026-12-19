@@ -186,6 +186,7 @@ type RouterOptions = VisitOptions & {
     version?: string | null;
     updateHistory?: boolean;
     scrollToTop?: boolean;
+    redirectDepth?: number;
 };
 
 type InertiaResponseBody = {
@@ -416,8 +417,28 @@ async function visit(
             return;
         }
         options.onSuccess?.();
-        if (body.redirectTo) {
-            window.location.assign(body.redirectTo);
+        if (body.redirectTo || method !== 'GET') {
+            const destination = body.redirectTo
+                ? new URL(body.redirectTo, window.location.href)
+                : new URL(`${window.location.pathname}${window.location.search}`, window.location.href);
+            const redirectDepth = options.redirectDepth ?? 0;
+
+            if (destination.origin === window.location.origin && redirectDepth < 5) {
+                const destinationPath = `${destination.pathname}${destination.search}${destination.hash}`;
+                const currentPath = `${window.location.pathname}${window.location.search}`;
+
+                await visit('GET', destinationPath, {}, {
+                    preserveState: true,
+                    preserveScroll: options.preserveScroll,
+                    replace: redirectDepth > 0 || destinationPath === currentPath,
+                    version: bootstrap.version,
+                    updateHistory: options.updateHistory,
+                    scrollToTop: !options.preserveScroll,
+                    redirectDepth: redirectDepth + 1,
+                });
+            } else {
+                window.location.assign(destination.href);
+            }
         } else if (method === 'GET') {
             if (options.preserveState && body.component && body.props && body.url) {
                 window.dispatchEvent(new CustomEvent(pageUpdateEvent, {
@@ -436,8 +457,6 @@ async function visit(
             } else {
                 window.location.assign(url);
             }
-        } else if (!options.preserveState) {
-            window.location.reload();
         }
     } catch (error) {
         console.error('Laravel form request failed.', error);
