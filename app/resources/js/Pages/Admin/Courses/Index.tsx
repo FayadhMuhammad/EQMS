@@ -38,7 +38,11 @@ interface PageProps {
         data: CourseRow[];
         current_page: number;
         last_page: number;
+        from: number | null;
+        to: number | null;
         total: number;
+        prev_page_url: string | null;
+        next_page_url: string | null;
     };
     courseFields: {
         hasDescription: boolean;
@@ -224,6 +228,39 @@ export default function Index() {
                             </ul>
                         )}
                     </div>
+                    {courses.total > 0 && (
+                        <nav
+                            aria-label="Course list pages"
+                            className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/50 px-5 py-4 sm:px-6"
+                        >
+                            <p className="text-sm text-muted-text">
+                                Showing {courses.from}–{courses.to} of {courses.total}
+                            </p>
+                            <div className="flex items-center gap-3">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!courses.prev_page_url}
+                                    onClick={() => courses.prev_page_url && router.get(courses.prev_page_url, {}, { preserveScroll: true })}
+                                >
+                                    Previous
+                                </Button>
+                                <span className="min-w-20 text-center text-xs font-medium text-muted-text" aria-live="polite">
+                                    Page {courses.current_page} of {courses.last_page}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!courses.next_page_url}
+                                    onClick={() => courses.next_page_url && router.get(courses.next_page_url, {}, { preserveScroll: true })}
+                                >
+                                    Next
+                                </Button>
+                            </div>
+                        </nav>
+                    )}
                 </section>
             </div>
             {dialog}

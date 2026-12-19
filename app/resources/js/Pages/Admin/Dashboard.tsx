@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { AdminNavigation } from '@/components/admin/Navigation';
+import { useConfirmation } from '@/components/ConfirmationDialog';
 import { PdfReviewViewer } from '@next/components/PdfReviewViewer';
 import { laravelProxyUrl } from '@next/lib/laravel-url';
 import { Button } from '@/components/ui/button';
@@ -65,6 +66,30 @@ function formatDate(value: string | null): string {
 export default function Dashboard() {
     const { summary, analytics, template, pendingModerators, flash } = usePage<DashboardProps>().props;
     const [preview, setPreview] = useState<{ templateName: string; versionNumber: number | null; url: string } | null>(null);
+    const [processingModeratorId, setProcessingModeratorId] = useState<number | null>(null);
+    const [moderatorRequestIndex, setModeratorRequestIndex] = useState(0);
+    const { confirm, dialog } = useConfirmation();
+    const selectedModeratorIndex = Math.min(moderatorRequestIndex, Math.max(pendingModerators.length - 1, 0));
+    const selectedModerator = pendingModerators[selectedModeratorIndex];
+
+    const updateModeratorRequest = (moderatorId: number, decision: 'activate' | 'reject') => {
+        router.post(`/admin/moderators/${moderatorId}/${decision}`, {}, {
+            preserveScroll: true,
+            onStart: () => setProcessingModeratorId(moderatorId),
+            onFinish: () => setProcessingModeratorId(null),
+        });
+    };
+
+    const rejectModerator = async (moderator: DashboardProps['pendingModerators'][number]) => {
+        const confirmed = await confirm({
+            title: `Reject ${moderator.name}'s moderator request?`,
+            message: `${moderator.email} will receive an email notification. This request cannot be approved after rejection.`,
+            confirmLabel: 'Reject request',
+            destructive: true,
+        });
+
+        if (confirmed) updateModeratorRequest(moderator.id, 'reject');
+    };
 
     useEffect(() => {
         if (!preview) return;
@@ -197,25 +222,80 @@ export default function Dashboard() {
                         </div>
                         <span className="rounded-full bg-warning-bg px-3 py-1 text-sm font-bold text-warning">{pendingModerators.length} pending</span>
                     </div>
-                    {pendingModerators.length ? (
-                        <ul className="admin-dashboard-card mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
-                            {pendingModerators.map((moderator) => (
-                                <li key={moderator.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                                    <div>
-                                        <p className="font-semibold text-ink">{moderator.name}</p>
-                                        <p className="text-sm text-muted-text">{moderator.email}</p>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        className="bg-primary text-surface hover:bg-primary-hover"
-                                        onClick={() => router.post(`/admin/moderators/${moderator.id}/activate`, {}, { preserveScroll: true })}
-                                    >
-                                        Approve & notify
-                                    </Button>
-                                </li>
-                            ))}
-                        </ul>
+                    {selectedModerator ? (
+                        <div className="admin-dashboard-card mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-4">
+                            <div className="flex min-w-0 items-center gap-3">
+                                {pendingModerators.length > 1 && (
+                                    <nav aria-label="Moderator access requests" className="flex shrink-0 items-center gap-1">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 rounded-md text-muted-text hover:text-ink"
+                                            aria-label="Previous moderator request"
+                                            title="Previous moderator request"
+                                            disabled={selectedModeratorIndex === 0 || processingModeratorId !== null}
+                                            onClick={() => setModeratorRequestIndex(selectedModeratorIndex - 1)}
+                                        >
+                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                                                <path d="m15 18-6-6 6-6" />
+                                            </svg>
+                                        </Button>
+                                        <span className="min-w-10 text-center text-xs font-semibold text-muted-text" aria-live="polite">
+                                            {selectedModeratorIndex + 1} / {pendingModerators.length}
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 rounded-md text-muted-text hover:text-ink"
+                                            aria-label="Next moderator request"
+                                            title="Next moderator request"
+                                            disabled={selectedModeratorIndex >= pendingModerators.length - 1 || processingModeratorId !== null}
+                                            onClick={() => setModeratorRequestIndex(selectedModeratorIndex + 1)}
+                                        >
+                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                                                <path d="m9 18 6-6-6-6" />
+                                            </svg>
+                                        </Button>
+                                    </nav>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="truncate font-semibold text-ink">{selectedModerator.name}</p>
+                                    <p className="truncate text-sm text-muted-text">{selectedModerator.email}</p>
+                                </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="border-danger text-danger hover:bg-danger-bg hover:text-danger"
+                                    disabled={processingModeratorId !== null}
+                                    onClick={() => rejectModerator(selectedModerator)}
+                                >
+                                    {processingModeratorId === selectedModerator.id ? 'Rejecting…' : 'Reject'}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="bg-primary text-surface hover:bg-primary-hover"
+                                    disabled={processingModeratorId !== null}
+                                    aria-busy={processingModeratorId === selectedModerator.id}
+                                    onClick={() => updateModeratorRequest(selectedModerator.id, 'activate')}
+                                >
+                                    {processingModeratorId === selectedModerator.id ? (
+                                        <span className="inline-flex items-center gap-2" role="status" aria-live="polite">
+                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 animate-spin">
+                                                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                                            </svg>
+                                            Approving...
+                                        </span>
+                                    ) : 'Approve'}
+                                </Button>
+                            </div>
+                        </div>
                     ) : (
                         <p className="mt-3 text-sm text-muted-text">There are no moderator accounts waiting for approval.</p>
                     )}
@@ -519,6 +599,7 @@ export default function Dashboard() {
                     </section>
                 </div>
             )}
+            {dialog}
         </main>
     );
 }

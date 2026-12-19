@@ -14,6 +14,8 @@ function Button(props: ButtonProps) {
     return <SharedButton {...props} className={cn(props.className, 'hover:translate-y-0 active:translate-y-0')} />;
 }
 
+const PAPERS_PER_PAGE = 10;
+
 interface PaperRow {
     id: number;
     title: string;
@@ -44,6 +46,7 @@ export default function Index() {
     const { confirm, dialog } = useConfirmation();
     const [visiblePapers, setVisiblePapers] = useState(papers);
     const [selectedSemester, setSelectedSemester] = useState('');
+    const [currentPage, setCurrentPage] = useState(0);
     const generatedSemesters = Array.from(new Map(
         visiblePapers
             .filter((paper) => paper.downloadUrl && paper.generatedSemesterName)
@@ -60,6 +63,9 @@ export default function Index() {
         ? visiblePapers.filter((paper) => paper.downloadUrl
             && `${paper.generatedSemesterName}|${paper.generatedSession}` === selectedSemester)
         : visiblePapers;
+    const pageCount = Math.max(1, Math.ceil(filteredPapers.length / PAPERS_PER_PAGE));
+    const page = Math.min(currentPage, pageCount - 1);
+    const paginatedPapers = filteredPapers.slice(page * PAPERS_PER_PAGE, (page + 1) * PAPERS_PER_PAGE);
 
     const removePaper = async (paper: PaperRow) => {
         const confirmed = await confirm({
@@ -108,7 +114,10 @@ export default function Index() {
                                 id="generated-semester-filter"
                                 className="h-10"
                                 value={selectedSemester}
-                                onChange={(event) => setSelectedSemester(event.target.value)}
+                                onChange={(event) => {
+                                    setSelectedSemester(event.target.value);
+                                    setCurrentPage(0);
+                                }}
                             >
                                 <option value="">All papers</option>
                                 {generatedSemesters.map((semester) => (
@@ -121,7 +130,7 @@ export default function Index() {
                     </div>
                     {filteredPapers.length ? (
                         <ul className="divide-y divide-border">
-                            {filteredPapers.map((paper) => (
+                            {paginatedPapers.map((paper) => (
                                 <li key={paper.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                                     <div className="min-w-0">
                                         <Link href={`/lecturer/exam-papers/${paper.id}/edit`} className="font-semibold text-navy hover:text-primary">
@@ -229,6 +238,34 @@ export default function Index() {
                                 ? 'No generated papers for this semester.'
                                 : 'No exam papers yet. Create one to get started.'}
                         </p>
+                    )}
+                    {filteredPapers.length > 0 && (
+                        <nav
+                            aria-label="Exam paper pages"
+                            className="flex items-center justify-between gap-3 border-t border-border bg-background/50 px-5 py-3"
+                        >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={page === 0}
+                                onClick={() => setCurrentPage(Math.max(0, page - 1))}
+                            >
+                                Previous
+                            </Button>
+                            <span className="text-sm font-medium text-muted-text" aria-live="polite">
+                                Page {page + 1} of {pageCount}
+                            </span>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={page >= pageCount - 1}
+                                onClick={() => setCurrentPage(Math.min(pageCount - 1, page + 1))}
+                            >
+                                Next
+                            </Button>
+                        </nav>
                     )}
                 </section>
             </div>

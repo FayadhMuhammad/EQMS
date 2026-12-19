@@ -12,6 +12,7 @@ use App\Http\Controllers\LecturerDashboardController;
 use App\Http\Controllers\LecturerExamPaperController;
 use App\Http\Controllers\ModeratorLecturerAssignmentController;
 use App\Http\Controllers\ModeratorReviewController;
+use App\Http\Controllers\WorkspaceNotificationController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -27,8 +28,11 @@ Route::get('/csrf-token', function (\Illuminate\Http\Request $request) {
     ]);
 })->name('frontend.csrf-token');
 
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login/switch-account', [AuthController::class, 'login'])
+    ->name('login.switch-account');
+
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])
         ->name('password.request');
@@ -53,6 +57,10 @@ Route::middleware(['auth', 'active', \App\Http\Middleware\PreventAuthenticatedPa
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::put('/settings/password', [AuthController::class, 'updatePassword'])
         ->name('account.password.update');
+    Route::post('/workspace-notifications/{notificationId}/read', [WorkspaceNotificationController::class, 'markAsRead'])
+        ->name('workspace-notifications.read');
+    Route::post('/workspace-notifications/read-all', [WorkspaceNotificationController::class, 'markAllAsRead'])
+        ->name('workspace-notifications.read-all');
 
     Route::get('/welcome', function () {
         return Inertia::render('Welcome');
@@ -65,6 +73,9 @@ Route::middleware(['auth', 'active', \App\Http\Middleware\PreventAuthenticatedPa
         Route::post('/admin/moderators/{user}/activate', [AdminModeratorController::class, 'activate'])
             ->whereNumber('user')
             ->name('admin.moderators.activate');
+        Route::post('/admin/moderators/{user}/reject', [AdminModeratorController::class, 'reject'])
+            ->whereNumber('user')
+            ->name('admin.moderators.reject');
         Route::get('/admin/templates', [AdminTemplateController::class, 'index'])
             ->name('admin.templates.index');
         Route::get('/admin/templates/create', [AdminTemplateController::class, 'create'])

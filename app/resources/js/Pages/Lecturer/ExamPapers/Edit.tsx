@@ -8,6 +8,7 @@ import { Button as SharedButton, type ButtonProps } from '@/components/ui/button
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select-field';
 import { PdfReviewViewer } from '@next/components/PdfReviewViewer';
+import type { PdfReviewAnnotation } from '@next/components/PdfReviewViewer';
 import { laravelProxyUrl } from '@next/lib/laravel-url';
 import { formatMarks } from '@/lib/formatMarks';
 import { paperStatusBadgeClass } from '@/lib/paperStatusBadge';
@@ -16,6 +17,9 @@ import { cn } from '@/lib/utils';
 function Button(props: ButtonProps) {
     return <SharedButton {...props} className={cn(props.className, 'hover:translate-y-0 active:translate-y-0')} />;
 }
+
+const MAX_PAPER_QUESTIONS = 10;
+const QUESTION_PAGE_SIZE = 6;
 
 interface Question {
     questionId: number;
@@ -85,6 +89,8 @@ interface ReviewAnnotation {
     page: number;
     selectedText: string;
     comment?: string | null;
+    color?: PdfReviewAnnotation['color'];
+    rects?: PdfReviewAnnotation['rects'];
 }
 
 interface PaperReview {
@@ -93,6 +99,7 @@ interface PaperReview {
     feedback: string | null;
     annotations: ReviewAnnotation[];
     pdfUrl: string | null;
+    pdfDownloadUrl: string | null;
 }
 
 interface PageProps {
@@ -119,6 +126,8 @@ interface PageProps {
 interface GeneratedPaper {
     previewUrl: string;
     downloadUrl: string;
+    annotations?: PdfReviewAnnotation[];
+    title?: string;
 }
 
 interface SemesterOption {
@@ -201,7 +210,7 @@ export default function Edit() {
     const [generating, setGenerating] = useState(false);
     const [generationError, setGenerationError] = useState('');
     const [generatedPaper, setGeneratedPaper] = useState<GeneratedPaper | null>(null);
-    const [showGeneratedPaper, setShowGeneratedPaper] = useState(false);
+    const [previewDocument, setPreviewDocument] = useState<GeneratedPaper | null>(null);
     const [saveError, setSaveError] = useState('');
     const [pickerError, setPickerError] = useState('');
     const dirty = JSON.stringify(state) !== initialJson.current;
@@ -237,12 +246,11 @@ export default function Edit() {
             && (!level || question.level === level)
             && (!clo || question.cloCodes.includes(clo));
     });
-    const questionPageSize = 6;
-    const questionPageCount = Math.max(1, Math.ceil(visibleQuestions.length / questionPageSize));
+    const questionPageCount = Math.max(1, Math.ceil(visibleQuestions.length / QUESTION_PAGE_SIZE));
     const currentQuestionPage = Math.min(questionPage, questionPageCount - 1);
     const pageQuestions = visibleQuestions.slice(
-        currentQuestionPage * questionPageSize,
-        (currentQuestionPage + 1) * questionPageSize,
+        currentQuestionPage * QUESTION_PAGE_SIZE,
+        (currentQuestionPage + 1) * QUESTION_PAGE_SIZE,
     );
     const targetSectionHasOtherType = Array.from(targetSectionCategories).some((category) => category !== pickerCategory);
     const hasPickerFilters = Boolean(search || topic || level || clo);
@@ -254,7 +262,7 @@ export default function Edit() {
     const selectAllDisabled = !targetSection
         || targetSectionHasOtherType
         || selectableVisibleQuestions.length === 0
-        || (questionCount + selectedQuestionIds.length >= 60 && !anyVisibleSelected);
+        || (questionCount + selectedQuestionIds.length >= MAX_PAPER_QUESTIONS && !anyVisibleSelected);
 
     useEffect(() => {
         setQuestionPage(0);
@@ -370,7 +378,7 @@ export default function Edit() {
 
     const addSelectedQuestions = () => {
         const selectedQuestions = pickerQuestions.filter((question) => selectedQuestionIds.includes(question.questionId));
-        if (!targetSection || selectedQuestions.length === 0 || questionCount + selectedQuestions.length > 60) return;
+        if (!targetSection || selectedQuestions.length === 0 || questionCount + selectedQuestions.length > MAX_PAPER_QUESTIONS) return;
         setState((current) => ({
             ...current,
             sections: current.sections.map((section) => section.key === targetSection
@@ -454,11 +462,12 @@ export default function Edit() {
                 throw new Error('The PDF was generated, but the preview and download links were missing.');
             }
 
-            setGeneratedPaper({
+            const generated = {
                 previewUrl: laravelProxyUrl(result.previewUrl),
                 downloadUrl: laravelProxyUrl(result.downloadUrl),
-            });
-            setShowGeneratedPaper(true);
+            };
+            setGeneratedPaper(generated);
+            setPreviewDocument(generated);
         } catch (error) {
             setGenerationError(error instanceof Error ? error.message : 'PDF generation failed. Please try again.');
         } finally {
@@ -481,6 +490,8 @@ export default function Edit() {
 
     const downloadBlockedReason = !paper
         ? 'Save the paper first'
+        : questionCount > MAX_PAPER_QUESTIONS
+            ? `Remove questions to reach the maximum of ${MAX_PAPER_QUESTIONS}`
         : dirty
             ? 'Save first'
         : emptySection
@@ -498,6 +509,25 @@ export default function Edit() {
             }
             : null
     );
+    const openReviewedPdf = () => {
+        if (!review?.pdfUrl || !review.pdfDownloadUrl) return;
+
+        setPreviewDocument({
+            previewUrl: laravelProxyUrl(review.pdfUrl),
+            downloadUrl: laravelProxyUrl(review.pdfDownloadUrl),
+            annotations: review.annotations.flatMap((annotation) => (
+                annotation.rects?.length
+                    ? [{
+                        page: annotation.page,
+                        selectedText: annotation.selectedText,
+                        color: annotation.color ?? 'yellow',
+                        rects: annotation.rects,
+                    }]
+                    : []
+            )),
+            title: `Revision ${review.revisionNumber} PDF preview`,
+        });
+    };
 
     return (
         <main className="workspace-page no-card-lift min-h-dvh flex-1 bg-background text-ink">
@@ -536,12 +566,12 @@ export default function Edit() {
                         )}
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" disabled={saving || !dirty || !state.details.courseId} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
+                        <Button type="button" variant="outline" disabled={saving || !dirty || !state.details.courseId || questionCount > MAX_PAPER_QUESTIONS} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
                         <form
                             onSubmit={generatePaper}
                         >
                             <span className="group relative inline-flex">
-                                <Button type="submit" disabled={!paper || dirty || generating || Boolean(emptySection) || questionCount === 0} className="bg-primary !text-surface hover:bg-primary-hover">
+                                <Button type="submit" disabled={!paper || dirty || generating || Boolean(emptySection) || questionCount === 0 || questionCount > MAX_PAPER_QUESTIONS} className="bg-primary !text-surface hover:bg-primary-hover">
                                     {generating ? 'Generating…' : 'Generate PDF'}
                                 </Button>
                                 {downloadBlockedReason && <span className="pointer-events-none absolute right-0 top-full z-20 mt-1 hidden max-w-64 rounded bg-navy px-2 py-1 text-xs text-surface group-hover:block">{downloadBlockedReason}</span>}
@@ -550,7 +580,7 @@ export default function Edit() {
                         {latestPdf && (
                             <button
                                 type="button"
-                                onClick={() => setShowGeneratedPaper(true)}
+                                onClick={() => latestPdf && setPreviewDocument(latestPdf)}
                                 aria-label="Open latest PDF"
                                 title="Open latest PDF"
                                 className="inline-flex size-10 items-center justify-center text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -609,10 +639,10 @@ export default function Edit() {
                                 </p>
                             </div>
                         </summary>
-                        {review.pdfUrl && (
-                            <a href={review.pdfUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold text-primary hover:underline">
-                                Open reviewed PDF
-                            </a>
+                        {review.pdfUrl && review.pdfDownloadUrl && (
+                            <Button type="button" variant="link" className="mt-4 h-auto p-0 text-sm font-semibold text-primary" onClick={openReviewedPdf}>
+                                Preview reviewed PDF
+                            </Button>
                         )}
                         {review.feedback && (
                             <div className="mt-4 rounded-lg border-l-2 border-primary bg-background px-4 py-3">
@@ -629,11 +659,6 @@ export default function Edit() {
                                             <p className="mt-1 line-clamp-2 text-sm text-muted-text">“{annotation.selectedText}”</p>
                                             {annotation.comment && <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-ink">{annotation.comment}</p>}
                                         </div>
-                                        {review.pdfUrl && (
-                                            <a href={`${review.pdfUrl}#page=${annotation.page}`} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-primary hover:underline">
-                                                View page
-                                            </a>
-                                        )}
                                     </article>
                                 ))}
                             </div>
@@ -795,7 +820,7 @@ export default function Edit() {
                             </div>
                         </div>
                         {pickerError && <p className="mt-3 text-sm text-danger" role="alert">{pickerError}</p>}
-                        <div className="mt-3 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {visibleQuestions.length > 0 && (
                                 <label className={`col-span-full flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-medium text-ink ${selectAllDisabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                                     <input
@@ -809,7 +834,7 @@ export default function Edit() {
                                                 if (!checked) return current.filter((questionId) => !selectableVisibleIds.has(questionId));
                                                 const selectedOutsideView = current.filter((questionId) => !selectableVisibleIds.has(questionId));
                                                 const selectedInView = current.filter((questionId) => selectableVisibleIds.has(questionId));
-                                                const remainingSlots = Math.max(0, 60 - questionCount - selectedOutsideView.length);
+                                                const remainingSlots = Math.max(0, MAX_PAPER_QUESTIONS - questionCount - selectedOutsideView.length);
                                                 const nextInView = [...new Set([...selectedInView, ...visibleIds])].slice(0, remainingSlots);
                                                 return [...selectedOutsideView, ...nextInView];
                                             });
@@ -824,12 +849,12 @@ export default function Edit() {
                                 const alreadyAdded = addedIds.has(question.questionId);
                                 const selected = selectedQuestionIds.includes(question.questionId);
                                 return (
-                                    <article key={question.questionId} className={`rounded-xl border p-4 transition-colors ${alreadyAdded ? 'border-border bg-background/70' : selected ? 'border-primary bg-primary-tint/30 ring-1 ring-primary/20' : 'border-border bg-surface'}`}>
-                                        <label className={`flex h-full gap-3 ${alreadyAdded || !targetSection || (questionCount + selectedQuestionIds.length >= 60 && !selected) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                                    <article key={question.questionId} className={`rounded-xl border p-3 transition-colors ${alreadyAdded ? 'border-border bg-background/70' : selected ? 'border-primary bg-primary-tint/30 ring-1 ring-primary/20' : 'border-border bg-surface'}`}>
+                                        <label className={`flex h-full gap-3 ${alreadyAdded || !targetSection || (questionCount + selectedQuestionIds.length >= MAX_PAPER_QUESTIONS && !selected) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                                             <input
                                                 type="checkbox"
                                                 checked={!alreadyAdded && selected}
-                                                disabled={alreadyAdded || !targetSection || targetSectionHasOtherType || (questionCount + selectedQuestionIds.length >= 60 && !selected)}
+                                                disabled={alreadyAdded || !targetSection || targetSectionHasOtherType || (questionCount + selectedQuestionIds.length >= MAX_PAPER_QUESTIONS && !selected)}
                                                 onChange={(event) => setSelectedQuestionIds((current) => event.target.checked
                                                     ? [...current, question.questionId]
                                                     : current.filter((questionId) => questionId !== question.questionId))}
@@ -843,8 +868,8 @@ export default function Edit() {
                                                         <span className="rounded-full bg-background px-2.5 py-1 text-[11px] font-semibold leading-4 text-ink">{formatMarks(question.marks)} marks</span>
                                                     </span>
                                                 </span>
-                                                <span className="mt-3 line-clamp-3 min-h-[4.5rem] text-sm font-medium leading-6 text-ink">{previewText(question.promptHtml)}</span>
-                                                <span className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-3">
+                                                <span className="mt-2 line-clamp-2 min-h-10 text-[13px] font-medium leading-5 text-ink" title={previewText(question.promptHtml)}>{previewText(question.promptHtml)}</span>
+                                                <span className="mt-2 flex flex-wrap gap-1 border-t border-border pt-2">
                                                     {question.questionTypeLabel && <span className="rounded-md bg-primary-tint px-2 py-1 text-[11px] font-semibold text-primary">{question.questionTypeLabel}</span>}
                                                     {question.partCount > 0 && <span className="rounded-md bg-surface px-2 py-1 text-[11px] text-muted-text">{question.partCount} parts</span>}
                                                     {question.level && <span className="rounded-md bg-surface px-2 py-1 text-[11px] text-muted-text">{question.level}</span>}
@@ -852,16 +877,16 @@ export default function Edit() {
                                                     {question.cloCodes.map((code) => <span key={`clo-${code}`} className="rounded-md bg-primary-tint/70 px-2 py-1 text-[11px] font-medium text-primary">{code}</span>)}
                                                 </span>
                                                 {!targetSection && <span className="mt-3 text-xs text-danger">Add a section before selecting questions.</span>}
-                                                {!alreadyAdded && questionCount + selectedQuestionIds.length >= 60 && <span className="mt-3 text-xs text-muted-text">Maximum of 60 questions reached.</span>}
+                                                {!alreadyAdded && questionCount + selectedQuestionIds.length >= MAX_PAPER_QUESTIONS && <span className="mt-3 text-xs text-muted-text">Maximum of {MAX_PAPER_QUESTIONS} questions reached.</span>}
                                             </span>
                                         </label>
                                     </article>
                                 );
                             })}
-                            {visibleQuestions.length > questionPageSize && (
+                            {visibleQuestions.length > 0 && (
                                 <nav className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5" aria-label="Question bank pages">
                                     <span className="text-xs text-muted-text">
-                                        Showing {currentQuestionPage * questionPageSize + 1}–{Math.min((currentQuestionPage + 1) * questionPageSize, visibleQuestions.length)} of {visibleQuestions.length} questions
+                                        Showing {currentQuestionPage * QUESTION_PAGE_SIZE + 1}–{Math.min((currentQuestionPage + 1) * QUESTION_PAGE_SIZE, visibleQuestions.length)} of {visibleQuestions.length} questions
                                     </span>
                                     <div className="flex items-center gap-2">
                                         <Button
@@ -913,7 +938,7 @@ export default function Edit() {
                             <span className="text-xs text-muted-text">{selectedQuestionIds.length} selected</span>
                             <Button
                                 type="button"
-                                disabled={!targetSection || targetSectionHasOtherType || selectedQuestionIds.length === 0 || questionCount + selectedQuestionIds.length > 60}
+                                disabled={!targetSection || targetSectionHasOtherType || selectedQuestionIds.length === 0 || questionCount + selectedQuestionIds.length > MAX_PAPER_QUESTIONS}
                                 onClick={addSelectedQuestions}
                             >
                                 Add to {targetSectionLabel}
@@ -1018,7 +1043,9 @@ export default function Edit() {
                                 })}
                             </div>
                             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background px-3 py-2.5 text-sm text-ink">
-                                <span>{questionCount} questions</span>
+                                <span className={questionCount > MAX_PAPER_QUESTIONS ? 'font-semibold text-danger' : ''}>
+                                    {questionCount} / {MAX_PAPER_QUESTIONS} questions
+                                </span>
                                 <strong className="text-ink">Total {formatMarks(totalMarks)} marks</strong>
                             </div>
                     </section>
@@ -1038,9 +1065,9 @@ export default function Edit() {
                 </div>
             )}
 
-            {latestPdf && showGeneratedPaper && (
+            {previewDocument && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-navy/55 p-3 sm:p-6" role="presentation" onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) setShowGeneratedPaper(false);
+                    if (event.target === event.currentTarget) setPreviewDocument(null);
                 }}>
                     <section
                         role="dialog"
@@ -1050,21 +1077,21 @@ export default function Edit() {
                     >
                         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
                             <div>
-                                <h2 id="generated-paper-title" className="font-semibold text-ink">Examination paper preview</h2>
+                                <h2 id="generated-paper-title" className="font-semibold text-ink">{previewDocument.title ?? 'Examination paper preview'}</h2>
                                 <p className="text-sm text-muted-text">
-                                    {state.details.semesterName && (
+                                    {!previewDocument.title && state.details.semesterName && (
                                         <span className="mr-2 inline-flex items-center rounded-md border border-primary/20 bg-primary-tint px-2.5 py-1 text-sm font-semibold tracking-wide text-primary">
                                             {selectedSemesterLabel ?? state.details.semesterName}
                                         </span>
                                     )}
-                                    {state.details.session && <span className="font-medium text-ink">Session {state.details.session}</span>}
-                                    {state.details.semesterName || state.details.session ? ' · ' : ''}
+                                    {!previewDocument.title && state.details.session && <span className="font-medium text-ink">Session {state.details.session}</span>}
+                                    {!previewDocument.title && (state.details.semesterName || state.details.session) ? ' · ' : ''}
                                     Review the PDF, or download it to your device.
                                 </p>
                             </div>
                             <div className="flex items-center gap-2">
                                 <a
-                                    href={latestPdf.downloadUrl}
+                                    href={previewDocument.downloadUrl}
                                     className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-surface hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4">
@@ -1072,7 +1099,7 @@ export default function Edit() {
                                     </svg>
                                     Download PDF
                                 </a>
-                                <Button type="button" variant="ghost" size="icon" aria-label="Close PDF preview" onClick={() => setShowGeneratedPaper(false)}>
+                                <Button type="button" variant="ghost" size="icon" aria-label="Close PDF preview" onClick={() => setPreviewDocument(null)}>
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="size-5">
                                         <path d="m6 6 12 12M18 6 6 18" />
                                     </svg>
@@ -1081,8 +1108,8 @@ export default function Edit() {
                         </header>
                         <div className="min-h-0 flex-1 overflow-hidden p-3 sm:p-5">
                             <PdfReviewViewer
-                                url={latestPdf.previewUrl}
-                                annotations={[]}
+                                url={previewDocument.previewUrl}
+                                annotations={previewDocument.annotations ?? []}
                                 onTextSelected={() => undefined}
                                 onRemoveAnnotation={() => undefined}
                                 onUndo={() => undefined}

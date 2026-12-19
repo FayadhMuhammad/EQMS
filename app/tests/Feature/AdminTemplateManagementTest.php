@@ -61,6 +61,40 @@ class AdminTemplateManagementTest extends TestCase
                 ->where('templates.0.versions.1.isCurrent', false));
     }
 
+    public function test_template_list_shows_five_versions_per_page(): void
+    {
+        $template = $this->createTemplate('PAGINATION');
+        for ($index = 2; $index <= 6; $index++) {
+            app(TemplateService::class)->createTemplateVersion(
+                $template,
+                app(TemplateLayoutSettings::class)->defaults(),
+                $this->admin->id,
+            );
+        }
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.templates.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('templatePagination.total', 6)
+                ->where('templatePagination.currentPage', 1)
+                ->where('templatePagination.lastPage', 2)
+                ->where('templatePagination.from', 1)
+                ->where('templatePagination.to', 5)
+                ->has('templates.0.versions', 5)
+                ->where('templates.0.code', 'PAGINATION')
+                ->where('templatePagination.nextUrl', route('admin.templates.index', ['page' => 2])));
+
+        $this->get(route('admin.templates.index', ['page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('templatePagination.currentPage', 2)
+                ->where('templatePagination.from', 6)
+                ->where('templatePagination.to', 6)
+                ->has('templates.0.versions', 1)
+                ->where('templates.0.versions.0.number', 2)
+                ->where('templatePagination.previousUrl', route('admin.templates.index', ['page' => 1]))
+                ->where('templatePagination.nextUrl', null));
+    }
+
     public function test_each_version_can_be_edited_without_overwriting_its_saved_layout(): void
     {
         $template = $this->createTemplate('VERSION-EDIT');
@@ -151,6 +185,27 @@ class AdminTemplateManagementTest extends TestCase
                 ->where('templates.0.versions.0.isCurrent', true)
                 ->where('templates.0.versions.1.id', $newVersion->id)
                 ->where('templates.0.versions.1.isCurrent', false));
+    }
+
+    public function test_active_template_version_is_first_and_latest_other_version_follows_it(): void
+    {
+        $this->createTemplate('Z-ACTIVE');
+        $newestTemplate = $this->createTemplate('A-NEWEST', false);
+        $newestVersion = app(TemplateService::class)->createTemplateVersion(
+            $newestTemplate,
+            app(TemplateLayoutSettings::class)->defaults(),
+            $this->admin->id,
+        );
+        $newestVersion->forceFill(['created_at' => '2030-01-02 00:00:00'])->save();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.templates.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('templates.0.code', 'Z-ACTIVE')
+                ->where('templates.0.versions.0.isCurrent', true)
+                ->where('templates.1.code', 'A-NEWEST')
+                ->where('templates.1.versions.0.id', $newestVersion->id));
     }
 
     public function test_template_list_marks_only_unused_non_current_templates_as_deletable(): void
@@ -369,8 +424,8 @@ class AdminTemplateManagementTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.templates.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('templates.0.id', $template->id)
-                ->where('templates.0.versions.0.isDeletable', false));
+                ->where('templates.1.id', $template->id)
+                ->where('templates.1.versions.0.isDeletable', false));
 
         $this->actingAs($this->admin)
             ->delete(route('admin.templates.versions.destroy', [$template, $version]))

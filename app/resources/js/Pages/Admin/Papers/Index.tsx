@@ -33,7 +33,8 @@ interface Paginator<T> {
     from: number | null;
     to: number | null;
     total: number;
-    links: { url: string | null; label: string; active: boolean }[];
+    prev_page_url: string | null;
+    next_page_url: string | null;
 }
 
 interface PageProps {
@@ -197,19 +198,29 @@ export default function Index() {
                                     </tbody>
                                 </table>
                             </div>
-                            {papers.last_page > 1 && (
-                                <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-sm sm:px-6" aria-label="Pagination">
+                            {papers.total > 0 && (
+                                <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-sm sm:px-6" aria-label="Generated paper pages">
                                     <p className="text-muted-text">Showing {papers.from}–{papers.to} of {papers.total}</p>
-                                    <div className="flex flex-wrap gap-1">
-                                        {papers.links.map((link, index) => link.url ? (
-                                            <button
-                                                key={`${link.label}-${index}`}
-                                                type="button"
-                                                onClick={() => router.get(link.url as string, {}, { preserveState: true, preserveScroll: true })}
-                                                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${link.active ? 'bg-primary-tint text-navy' : 'text-muted-text hover:bg-background'}`}
-                                                dangerouslySetInnerHTML={{ __html: link.label }}
-                                            />
-                                        ) : null)}
+                                    <div className="flex items-center gap-3">
+                                        <button
+                                            type="button"
+                                            disabled={!papers.prev_page_url}
+                                            onClick={() => papers.prev_page_url && router.get(papers.prev_page_url, {}, { preserveState: true, preserveScroll: true })}
+                                            className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            Previous
+                                        </button>
+                                        <span className="min-w-20 text-center text-xs font-medium text-muted-text" aria-live="polite">
+                                            Page {papers.current_page} of {papers.last_page}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={!papers.next_page_url}
+                                            onClick={() => papers.next_page_url && router.get(papers.next_page_url, {}, { preserveState: true, preserveScroll: true })}
+                                            className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            Next
+                                        </button>
                                     </div>
                                 </nav>
                             )}

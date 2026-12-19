@@ -28,6 +28,7 @@ interface WorkspaceNotification {
     title: string;
     description: string;
     href: string;
+    isRead: boolean;
     overdue?: boolean;
 }
 
@@ -35,6 +36,7 @@ interface WorkspacePageProps {
     [key: string]: unknown;
     workspaceNotifications?: {
         count: number;
+        total: number;
         items: WorkspaceNotification[];
     };
 }
@@ -61,6 +63,8 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
     const { t } = useLocale();
     const { workspaceNotifications } = usePage<WorkspacePageProps>().props;
     const { post, processing } = useForm({});
+    const notificationForm = useForm({});
+    const allNotificationsForm = useForm({});
     const passwordForm = useForm({
         current_password: '',
         password: '',
@@ -75,12 +79,14 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [notificationsOpen, setNotificationsOpen] = useState(false);
+    const [markingNotificationId, setMarkingNotificationId] = useState<string | null>(null);
+    const [notificationActionMessage, setNotificationActionMessage] = useState<string | null>(null);
     const [passwordUpdated, setPasswordUpdated] = useState(false);
     const activeLink = links.find((link) => link.active);
     const initials = userName.trim().charAt(0).toUpperCase() || 'U';
     const localizedWorkspaceLabel = t(workspaceLabel);
     const localizedRoleLabel = t(roleLabel);
-    const notificationFeed = workspaceNotifications ?? { count: 0, items: [] };
+    const notificationFeed = workspaceNotifications ?? { count: 0, total: 0, items: [] };
     const notificationLabel = notificationFeed.count > 0
         ? `${t('Notifications')}: ${notificationFeed.count}`
         : t('Notifications');
@@ -203,7 +209,10 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                             aria-expanded={notificationsOpen}
                             aria-controls="eqms-notifications-panel"
                             title={notificationLabel}
-                            onClick={() => setNotificationsOpen((open) => !open)}
+                            onClick={() => {
+                                if (!notificationsOpen) setNotificationActionMessage(null);
+                                setNotificationsOpen((open) => !open);
+                            }}
                         >
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
@@ -224,17 +233,46 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                             >
                                 <div className="eqms-notifications-heading">
                                     <h2 id="eqms-notifications-title">{t('Notifications')}</h2>
-                                    {notificationFeed.count > 0 && <span>{notificationFeed.count}</span>}
+                                    {notificationFeed.count > 0 && (
+                                        <div className="eqms-notifications-heading-actions">
+                                            <button
+                                                type="button"
+                                                className="eqms-notifications-mark-all"
+                                                aria-label={t('Mark all notifications as read')}
+                                                title={t('Mark all notifications as read')}
+                                                disabled={allNotificationsForm.processing}
+                                                onClick={() => {
+                                                    allNotificationsForm.post('/workspace-notifications/read-all', {
+                                                        preserveScroll: true,
+                                                        onSuccess: () => setNotificationActionMessage(t('All notifications marked as read')),
+                                                    });
+                                                }}
+                                            >
+                                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                                    <path d="m3.5 12.5 4 4L17 7" />
+                                                    <path d="m12 16 1.5 1.5L21 10" />
+                                                </svg>
+                                                <span>{t('Mark all read')}</span>
+                                            </button>
+                                            <span>{notificationFeed.count}</span>
+                                        </div>
+                                    )}
                                 </div>
+                                {notificationActionMessage && (
+                                    <p className="eqms-notifications-feedback" role="status">
+                                        {notificationActionMessage}
+                                    </p>
+                                )}
                                 {notificationFeed.items.length > 0 ? (
                                     <ul className="eqms-notifications-list">
                                         {notificationFeed.items.map((notification) => (
-                                            <li key={notification.id}>
+                                            <li key={notification.id} className="eqms-notifications-row">
                                                 <Link
                                                     href={notification.href}
                                                     className="eqms-notifications-item"
                                                     data-kind={notification.type}
                                                     data-overdue={notification.overdue ? 'true' : undefined}
+                                                    data-read={notification.isRead ? 'true' : 'false'}
                                                     onClick={() => setNotificationsOpen(false)}
                                                 >
                                                     <span className="eqms-notifications-marker" aria-hidden="true" />
@@ -243,6 +281,39 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                                                         <small>{t(notification.description)}</small>
                                                     </span>
                                                 </Link>
+                                                {notification.isRead ? (
+                                                    <span className="eqms-notifications-read-status" aria-label={t('Read')} title={t('Read')}>
+                                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                            <path d="m5 12 4 4L19 6" />
+                                                        </svg>
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        className="eqms-notifications-mark-read"
+                                                        aria-label={`${t('Mark as read')}: ${t(notification.title)}`}
+                                                        title={t('Mark as read')}
+                                                        disabled={markingNotificationId === notification.id}
+                                                        onClick={() => {
+                                                            setMarkingNotificationId(notification.id);
+                                                            notificationForm.post(`/workspace-notifications/${encodeURIComponent(notification.id)}/read`, {
+                                                                preserveScroll: true,
+                                                                onFinish: () => setMarkingNotificationId(null),
+                                                            });
+                                                        }}
+                                                    >
+                                                        {markingNotificationId === notification.id ? (
+                                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="animate-spin">
+                                                                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                                                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                                                            </svg>
+                                                        ) : (
+                                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                                                <path d="m5 12 4 4L19 6" />
+                                                            </svg>
+                                                        )}
+                                                    </button>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -255,13 +326,7 @@ export function WorkspaceNavigation({ workspaceLabel, roleLabel, userName, links
                                             </svg>
                                         </span>
                                         <strong>{t('No notifications yet')}</strong>
-                                        <p>{t('Action items for your role will appear here when something needs attention.')}</p>
                                     </div>
-                                )}
-                                {notificationFeed.count > notificationFeed.items.length && (
-                                    <p className="eqms-notifications-more">
-                                        {t('Showing')} {notificationFeed.items.length} {t('of')} {notificationFeed.count}
-                                    </p>
                                 )}
                             </div>
                         )}

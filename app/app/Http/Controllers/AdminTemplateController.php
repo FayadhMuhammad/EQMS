@@ -25,51 +25,71 @@ class AdminTemplateController extends Controller
     public function index(TemplateService $templateService): Response
     {
         $definitions = TemplateDefinition::query()
-            ->with('versions.creator')
+            ->with('versions')
             ->orderBy('name')
             ->get();
-        $versionIds = $definitions->flatMap(fn (TemplateDefinition $template) => $template->versions->modelKeys())
-            ->unique()
+        $activeVersionIds = $definitions
+            ->map(fn (TemplateDefinition $template) => $templateService->getActiveVersion($template)?->getKey())
+            ->filter()
+            ->map(fn ($id) => (int) $id)
             ->values();
+        $versionQuery = TemplateVersion::query()
+            ->with('templateDefinition')
+            ->join('template_definitions', 'template_definitions.id', '=', 'template_versions.template_definition_id')
+            ->select('template_versions.*');
+
+        if ($activeVersionIds->isNotEmpty()) {
+            $placeholders = implode(', ', array_fill(0, $activeVersionIds->count(), '?'));
+            $versionQuery->orderByRaw(
+                "CASE WHEN template_versions.id IN ({$placeholders}) THEN 0 ELSE 1 END",
+                $activeVersionIds->all(),
+            );
+        }
+
+        $versions = $versionQuery
+            ->orderByDesc('template_versions.created_at')
+            ->orderByDesc('template_versions.id')
+            ->paginate(5)
+            ->withQueryString();
+        $versionItems = $versions->getCollection();
+        $versionIds = collect($versionItems->modelKeys());
         $usedVersionIds = $this->usedTemplateVersionIds($versionIds);
 
-        $templates = $definitions
-            ->map(function (TemplateDefinition $template) use ($templateService, $usedVersionIds): array {
-                $currentVersion = $templateService->getActiveVersion($template);
-                $latestVersion = $template->versions->sortByDesc('version_number')->first();
+        $templates = $versionItems
+            ->groupBy('template_definition_id')
+            ->map(function ($templateVersions) use ($activeVersionIds, $usedVersionIds): array {
+                /** @var TemplateDefinition $template */
+                $template = $templateVersions->first()->templateDefinition;
+
                 return [
                     'id' => $template->id,
                     'code' => $template->code,
                     'name' => $template->name,
                     'description' => $template->description,
-                    'versionCount' => $template->versions->count(),
-                    'isCurrent' => $currentVersion !== null,
-                    'versions' => $template->versions
-                        ->sort(function (TemplateVersion $left, TemplateVersion $right) use ($currentVersion): int {
-                            $leftIsCurrent = $currentVersion?->is($left) ?? false;
-                            $rightIsCurrent = $currentVersion?->is($right) ?? false;
-
-                            if ($leftIsCurrent !== $rightIsCurrent) {
-                                return $leftIsCurrent ? -1 : 1;
-                            }
-
-                            return $right->version_number <=> $left->version_number;
-                        })
-                        ->values()
+                    'versions' => $templateVersions
                         ->map(fn (TemplateVersion $version): array => [
                             'id' => $version->id,
                             'number' => $version->version_number,
                             'createdAt' => $version->created_at?->toDateString(),
-                            'creator' => $version->creator?->name,
-                            'isCurrent' => $currentVersion?->is($version) ?? false,
+                            'isCurrent' => $activeVersionIds->contains((int) $version->id),
                             'isDraft' => $version->is_draft,
                             'isDeletable' => ! $version->is_approved && ! in_array((int) $version->id, $usedVersionIds, true),
                         ]),
                 ];
-            });
+            })
+            ->values();
 
         return Inertia::render('Admin/Templates/Index', [
             'templates' => $templates,
+            'templatePagination' => [
+                'currentPage' => $versions->currentPage(),
+                'lastPage' => $versions->lastPage(),
+                'from' => $versions->firstItem(),
+                'to' => $versions->lastItem(),
+                'total' => $versions->total(),
+                'previousUrl' => $versions->previousPageUrl(),
+                'nextUrl' => $versions->nextPageUrl(),
+            ],
             'hasActiveDefault' => $templateService->getCurrentVersion() !== null,
             'flash' => ['success' => session('success'), 'error' => session('error')],
         ]);

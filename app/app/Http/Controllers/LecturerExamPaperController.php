@@ -37,6 +37,8 @@ use Inertia\Response;
 
 class LecturerExamPaperController extends Controller
 {
+    private const MAX_QUESTIONS_PER_PAPER = 10;
+
     public function index(Request $request): Response
     {
         $courseColumns = $this->courseColumns();
@@ -322,6 +324,7 @@ class LecturerExamPaperController extends Controller
             'feedback' => $reviewDecision->feedback_comments,
             'annotations' => $reviewDecision->annotations ?? [],
             'pdfUrl' => $reviewPdf['url'] ?? null,
+            'pdfDownloadUrl' => $reviewPdf['downloadUrl'] ?? null,
         ] : null;
 
         return Inertia::render('Lecturer/ExamPapers/Edit', [
@@ -723,9 +726,9 @@ class LecturerExamPaperController extends Controller
         }
 
         $count = collect($validated['sections'])->sum(fn (array $section): int => count($section['questions']));
-        if ($count > 60) {
+        if ($count > self::MAX_QUESTIONS_PER_PAPER) {
             throw ValidationException::withMessages([
-                'sections' => 'An examination paper can contain at most 60 questions.',
+                'sections' => 'An examination paper can contain at most '.self::MAX_QUESTIONS_PER_PAPER.' questions.',
             ]);
         }
 

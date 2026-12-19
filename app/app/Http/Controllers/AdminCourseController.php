@@ -35,10 +35,13 @@ class AdminCourseController extends Controller
             $query->addSelect('courses.description');
         }
 
-        $courseList = $query
+        $courses = $query
             ->when($creditColumn !== null, fn ($query) => $query->addSelect('courses.credit'))
             ->orderBy("courses.{$codeColumn}")
-            ->get()
+            ->paginate(10)
+            ->withQueryString();
+
+        $courseList = $courses->getCollection()
             ->map(function (object $course): array {
                 $courseId = (int) $course->id;
 
@@ -67,7 +70,14 @@ class AdminCourseController extends Controller
         return Inertia::render('Admin/Courses/Index', [
             'courses' => [
                 'data' => $courseList,
-                'total' => $courseList->count(),
+                'current_page' => $courses->currentPage(),
+                'last_page' => $courses->lastPage(),
+                'per_page' => $courses->perPage(),
+                'from' => $courses->firstItem(),
+                'to' => $courses->lastItem(),
+                'total' => $courses->total(),
+                'prev_page_url' => $courses->previousPageUrl(),
+                'next_page_url' => $courses->nextPageUrl(),
             ],
             'courseFields' => [
                 'hasDescription' => $hasDescription,

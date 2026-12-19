@@ -311,7 +311,7 @@ class LecturerAssignmentTest extends TestCase
                 ->where('workspaceNotifications.items.0.href', '/lecturer/dashboard#assignments'));
     }
 
-    public function test_lecturer_notifications_include_overdue_and_seven_day_deadlines_only(): void
+    public function test_lecturer_notifications_include_new_assignments_and_upcoming_deadlines(): void
     {
         $lecturer = $this->createUser('deadlinelecturer', 'lecturer');
         $otherLecturer = $this->createUser('otherdeadlinelecturer', 'lecturer');
@@ -334,7 +334,7 @@ class LecturerAssignmentTest extends TestCase
             'due_at' => today()->addDays(7)->toDateString(),
             'status' => 'assigned',
         ]);
-        LecturerAssignment::query()->create([
+        $laterAssignment = LecturerAssignment::query()->create([
             'title' => 'Later task',
             'lecturer_id' => $lecturer->id,
             'course_id' => $course->id,
@@ -357,11 +357,13 @@ class LecturerAssignmentTest extends TestCase
             ->get(route('lecturer.dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('workspaceNotifications.count', 2)
-                ->has('workspaceNotifications.items', 2)
+                ->where('workspaceNotifications.count', 3)
+                ->has('workspaceNotifications.items', 3)
                 ->where('workspaceNotifications.items.0.id', 'assignment-'.$overdue->id)
                 ->where('workspaceNotifications.items.0.overdue', true)
-                ->where('workspaceNotifications.items.1.id', 'assignment-'.$dueInSevenDays->id));
+                ->where('workspaceNotifications.items.1.id', 'assignment-'.$dueInSevenDays->id)
+                ->where('workspaceNotifications.items.2.id', 'assignment-new-'.$laterAssignment->id)
+                ->where('workspaceNotifications.items.2.title', 'New assignment'));
     }
 
     private function createUser(string $name, string $roleName): User

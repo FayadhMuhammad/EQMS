@@ -15,6 +15,7 @@ use App\Models\TemplateVersion;
 use App\Models\Topic;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -208,7 +209,78 @@ class AdminDashboardTest extends TestCase
                 ->where('workspaceNotifications.count', 1)
                 ->has('workspaceNotifications.items', 1)
                 ->where('workspaceNotifications.items.0.id', 'moderator-'.$pendingModerator->id)
+                ->where('workspaceNotifications.items.0.isRead', false)
                 ->where('workspaceNotifications.items.0.href', '/admin/dashboard'));
+    }
+
+    public function test_admin_sees_only_the_seven_latest_notifications_and_can_mark_all_read(): void
+    {
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $moderators = [];
+
+        for ($index = 1; $index <= 8; $index++) {
+            $moderator = User::create([
+                'name' => 'Pending Moderator '.$index,
+                'email' => 'pending.moderator.'.$index.'@example.edu',
+                'password' => Hash::make('CorrectPassword123!'),
+                'status' => 'pending_activation',
+            ]);
+            DB::table('users')
+                ->where('id', $moderator->id)
+                ->update(['created_at' => now()->subDays(8 - $index)->toDateTimeString()]);
+            RoleAssignment::create(['user_id' => $moderator->id, 'role_id' => $moderatorRole->id]);
+            $moderators[] = $moderator;
+        }
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('workspaceNotifications.count', 8)
+                ->has('workspaceNotifications.items', 7)
+                ->where('workspaceNotifications.items.0.id', 'moderator-'.$moderators[7]->id)
+                ->where('workspaceNotifications.items.6.id', 'moderator-'.$moderators[1]->id));
+
+        $this->post(route('workspace-notifications.read-all'))
+            ->assertRedirect();
+
+        $this->get(route('admin.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('workspaceNotifications.count', 0)
+                ->has('workspaceNotifications.items', 7)
+                ->where('workspaceNotifications.items.0.isRead', true));
+
+        $this->assertDatabaseCount('workspace_notification_reads', 8);
+    }
+
+    public function test_admin_can_mark_workspace_notifications_as_read(): void
+    {
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $pendingModerator = User::create([
+            'name' => 'Read State Moderator',
+            'email' => 'read.state.moderator@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'pending_activation',
+        ]);
+        RoleAssignment::create(['user_id' => $pendingModerator->id, 'role_id' => $moderatorRole->id]);
+        $notificationId = 'moderator-'.$pendingModerator->id;
+
+        $this->actingAs($this->admin)
+            ->post(route('workspace-notifications.read', $notificationId))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('workspace_notification_reads', [
+            'user_id' => $this->admin->id,
+            'notification_key' => $notificationId,
+        ]);
+
+        $this->get(route('admin.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('workspaceNotifications.count', 0)
+                ->where('workspaceNotifications.items.0.isRead', true));
+
+        $this->post(route('workspace-notifications.read', 'question-review-999'))
+            ->assertNotFound();
     }
 
     private function createUser(string $name, string $email, int $roleId): User

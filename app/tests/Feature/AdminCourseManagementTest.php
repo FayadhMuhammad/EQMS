@@ -84,6 +84,38 @@ class AdminCourseManagementTest extends TestCase
                 ->where('courses.0.title', 'Introduction to Computing'));
     }
 
+    public function test_course_list_is_paginated_ten_per_page(): void
+    {
+        for ($index = 1; $index <= 11; $index++) {
+            Course::create([
+                'code' => sprintf('PAGE%02d', $index),
+                'title' => sprintf('Paginated course %02d', $index),
+            ]);
+        }
+
+        $this->actingAs($this->admin)
+            ->get('/admin/courses')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('courses.total', 11)
+                ->where('courses.current_page', 1)
+                ->where('courses.last_page', 2)
+                ->where('courses.from', 1)
+                ->where('courses.to', 10)
+                ->has('courses.data', 10)
+                ->where('courses.data.0.code', 'PAGE01')
+                ->where('courses.next_page_url', route('admin.courses.index', ['page' => 2])));
+
+        $this->get('/admin/courses?page=2')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('courses.current_page', 2)
+                ->where('courses.from', 11)
+                ->where('courses.to', 11)
+                ->has('courses.data', 1)
+                ->where('courses.data.0.code', 'PAGE11')
+                ->where('courses.prev_page_url', route('admin.courses.index', ['page' => 1]))
+                ->where('courses.next_page_url', null));
+    }
+
     public function test_admin_can_create_course_without_optional_department(): void
     {
         $this->actingAs($this->admin)

@@ -680,7 +680,13 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     font-weight: 700;
 }
 
-.eqms-notifications-heading > span {
+.eqms-notifications-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.eqms-notifications-heading-actions > span {
     display: grid;
     min-width: 1.5rem;
     height: 1.5rem;
@@ -693,6 +699,53 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     padding: 0 0.35rem;
 }
 
+.eqms-notifications-mark-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 0;
+    border-radius: 0.6rem;
+    background: var(--primary-tint);
+    color: var(--primary);
+    cursor: pointer;
+    font-size: 0.7rem;
+    font-weight: 650;
+    line-height: 1.2;
+    padding: 0.4rem 0.55rem;
+    transition: background-color 150ms ease, color 150ms ease;
+    white-space: nowrap;
+}
+
+.eqms-notifications-mark-all:hover:not(:disabled) {
+    background: var(--primary);
+    color: var(--surface);
+}
+
+.eqms-notifications-mark-all:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.eqms-notifications-mark-all:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.eqms-notifications-mark-all svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex: none;
+}
+
+.eqms-notifications-feedback {
+    margin: -0.3rem 0 0.65rem;
+    border-radius: 0.6rem;
+    background: var(--primary-tint);
+    color: var(--primary);
+    font-size: 0.75rem;
+    padding: 0.5rem 0.65rem;
+}
+
 .eqms-notifications-list {
     display: grid;
     max-height: 19rem;
@@ -703,15 +756,32 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     padding: 0;
 }
 
+.eqms-notifications-row {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+}
+
 .eqms-notifications-item {
     display: flex;
     align-items: flex-start;
+    flex: 1;
+    min-width: 0;
     gap: 0.7rem;
     border-radius: 0.75rem;
     color: var(--ink);
     padding: 0.7rem;
     text-decoration: none;
     transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.eqms-notifications-item[data-read="true"] {
+    opacity: 0.68;
+}
+
+.eqms-notifications-item[data-read="true"] .eqms-notifications-marker {
+    background: var(--border);
+    box-shadow: none;
 }
 
 .eqms-notifications-item:hover {
@@ -722,6 +792,44 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
 .eqms-notifications-item:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 1px;
+}
+
+.eqms-notifications-mark-read,
+.eqms-notifications-read-status {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    place-items: center;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: var(--muted-text);
+}
+
+.eqms-notifications-mark-read {
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.eqms-notifications-mark-read:hover:not(:disabled) {
+    background: var(--primary-tint);
+    color: var(--primary);
+}
+
+.eqms-notifications-mark-read:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+.eqms-notifications-mark-read:disabled {
+    cursor: wait;
+}
+
+.eqms-notifications-mark-read svg,
+.eqms-notifications-read-status svg {
+    width: 1rem;
+    height: 1rem;
 }
 
 .eqms-notifications-marker {
@@ -757,13 +865,6 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     line-height: 1.4;
 }
 
-.eqms-notifications-more {
-    margin: 0.65rem 0 0;
-    color: var(--muted-text);
-    font-size: 0.72rem;
-    text-align: center;
-}
-
 .eqms-notifications-empty {
     display: flex;
     align-items: center;
@@ -797,14 +898,7 @@ main:has(.eqms-sidebar-collapsed) .eqms-topbar {
     text-align: center;
 }
 
-.eqms-notifications-empty p {
-    max-width: 18rem;
-    margin: 0;
-    color: var(--muted-text);
-    font-size: 0.8rem;
-    line-height: 1.5;
-    text-align: center;
-}
+
 
 .eqms-topbar-user > span:last-child {
     min-width: 0;

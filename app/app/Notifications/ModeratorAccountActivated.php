@@ -23,7 +23,7 @@ class ModeratorAccountActivated extends Notification
             ->greeting('Hello '.$notifiable->name.',')
             ->line('Your request to join EQMS as a Moderator has been approved.')
             ->line('You can now sign in to review assigned lecturer submissions.')
-            ->action('Sign in to EQMS', route('login'))
+            ->action('Sign in to EQMS', route('login', ['switch_account' => 1]))
             ->line('If you did not request Moderator access, please contact your EQMS administrator.');
     }
 }

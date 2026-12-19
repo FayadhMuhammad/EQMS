@@ -6,6 +6,7 @@ use App\Models\Examination;
 use App\Models\GeneratedArtifact;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -26,6 +27,14 @@ class AdminPaperController extends Controller
             ->where('request_type', 'final_pdf')
             ->whereNotNull('template_version_id')
             ->whereHas('artifacts');
+        $latestGeneratedAt = DB::table('generated_artifacts')
+            ->join('render_requests', 'render_requests.id', '=', 'generated_artifacts.render_request_id')
+            ->join('examination_revisions', 'examination_revisions.id', '=', 'render_requests.examination_revision_id')
+            ->whereColumn('examination_revisions.examination_id', 'examinations.id')
+            ->where('render_requests.status', 'completed')
+            ->where('render_requests.request_type', 'final_pdf')
+            ->whereNotNull('render_requests.template_version_id')
+            ->selectRaw('MAX(generated_artifacts.created_at)');
 
         $papers = Examination::query()
             ->whereHas('creator.roles', fn ($roles) => $roles->where('name', 'lecturer'))
@@ -52,8 +61,10 @@ class AdminPaperController extends Controller
                 });
             })
             ->when($lecturerId > 0, fn ($papers) => $papers->where('creator_id', $lecturerId))
-            ->latest('updated_at')
-            ->paginate(15)
+            ->orderByDesc($latestGeneratedAt)
+            ->orderByDesc('examinations.updated_at')
+            ->orderByDesc('examinations.id')
+            ->paginate(10)
             ->withQueryString()
             ->through(function (Examination $paper): array {
                 $renderRequest = $paper->revisions

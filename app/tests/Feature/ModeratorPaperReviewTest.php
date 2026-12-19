@@ -139,6 +139,9 @@ class ModeratorPaperReviewTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Lecturer/ExamPapers/Index')
                 ->where('papers.0.reviewStatus', 'approved')
+                ->where('workspaceNotifications.count', 1)
+                ->where('workspaceNotifications.items.0.title', 'Exam paper approved')
+                ->where('workspaceNotifications.items.0.href', '/lecturer/exam-papers/'.$paper->id.'/edit')
                 ->where('papers.0.hasReviewNotes', true))
             ->assertDontSee('The examination paper is ready.')
             ->assertDontSee('The highlighted title')
@@ -151,6 +154,16 @@ class ModeratorPaperReviewTest extends TestCase
                 ->component('Lecturer/ExamPapers/Edit')
                 ->where('review.status', 'approved')
                 ->where('review.revisionNumber', $revision->revision_number)
+                ->where('review.pdfUrl', route('lecturer.exam-papers.artifacts.download', [
+                    'paper' => $paper->id,
+                    'artifact' => $artifact->id,
+                    'inline' => 1,
+                ]))
+                ->where('review.pdfDownloadUrl', route('lecturer.exam-papers.artifacts.download', [
+                    'paper' => $paper->id,
+                    'artifact' => $artifact->id,
+                    'inline' => 0,
+                ]))
                 ->where('review.feedback', 'The examination paper is ready.')
                 ->where('review.annotations.0.selectedText', 'The highlighted title')
                 ->where('review.annotations.0.comment', 'Please correct this title.')

@@ -121,6 +121,7 @@ class LecturerQuestionController extends Controller
             return [
                 'id' => $question->id,
                 'status' => $question->status,
+                'updatedAt' => $question->updated_at?->toISOString(),
                 'prompt' => $question->currentRevision?->prompt_text,
                 'marks' => $question->currentRevision?->default_marks,
                 'difficulty' => $question->currentRevision?->difficulty_level,

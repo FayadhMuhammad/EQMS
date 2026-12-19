@@ -15,6 +15,7 @@ use App\Services\ExaminationService;
 use App\Services\TemplateLayoutSettings;
 use App\Services\TemplateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -72,19 +73,19 @@ class AdminGeneratedPaperListTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Papers/Index')
                 ->where('papers.total', 2)
-                ->where('papers.data.0.id', $included->id)
-                ->where('papers.data.0.title', 'Included generated paper')
-                ->where('papers.data.0.templateName', 'Generated Paper Template')
-                ->where('papers.data.0.templateVersion', 1)
-                ->where('papers.data.0.status', 'generated')
-                ->where('papers.data.0.pdfPreviewUrl', route('admin.papers.artifacts.download', [
+                ->where('papers.data.0.id', $linkedLegacyPaper->id)
+                ->where('papers.data.1.id', $included->id)
+                ->where('papers.data.1.title', 'Included generated paper')
+                ->where('papers.data.1.templateName', 'Generated Paper Template')
+                ->where('papers.data.1.templateVersion', 1)
+                ->where('papers.data.1.status', 'generated')
+                ->where('papers.data.1.pdfPreviewUrl', route('admin.papers.artifacts.download', [
                     'artifact' => $artifact->id,
                     'inline' => 1,
                 ]))
-                ->where('papers.data.0.pdfDownloadUrl', route('admin.papers.artifacts.download', [
+                ->where('papers.data.1.pdfDownloadUrl', route('admin.papers.artifacts.download', [
                     'artifact' => $artifact->id,
-                ]))
-                ->where('papers.data.1.id', $linkedLegacyPaper->id));
+                ])));
 
         $this->get(route('admin.papers.artifacts.download', ['artifact' => $artifact->id, 'inline' => 1]))
             ->assertOk()
@@ -117,6 +118,50 @@ class AdminGeneratedPaperListTest extends TestCase
                 ->where('papers.data.0.templateVersion', 1));
 
         $this->assertSame($newRevision->id, $paper->fresh()->current_revision_id);
+    }
+
+    public function test_papers_are_ordered_by_the_latest_generated_pdf(): void
+    {
+        $olderPaper = $this->createPaper($this->lecturer, 'Older generated paper', $this->templateVersion);
+        $olderArtifact = $this->attachGeneratedPdf($olderPaper->currentRevision, $this->templateVersion);
+        $newerPaper = $this->createPaper($this->lecturer, 'Newer generated paper', $this->templateVersion);
+        $newerArtifact = $this->attachGeneratedPdf($newerPaper->currentRevision, $this->templateVersion);
+
+        DB::table('generated_artifacts')->where('id', $olderArtifact->id)->update(['created_at' => '2025-01-01 00:00:00']);
+        DB::table('generated_artifacts')->where('id', $newerArtifact->id)->update(['created_at' => '2025-01-02 00:00:00']);
+        DB::table('examinations')->where('id', $olderPaper->id)->update(['updated_at' => '2030-01-01 00:00:00']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.papers.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('papers.data.0.id', $newerPaper->id)
+                ->where('papers.data.1.id', $olderPaper->id));
+    }
+
+    public function test_admin_generated_paper_list_shows_ten_papers_per_page(): void
+    {
+        for ($index = 1; $index <= 11; $index++) {
+            $paper = $this->createPaper($this->lecturer, "Paginated generated paper {$index}", $this->templateVersion);
+            $this->attachGeneratedPdf($paper->currentRevision, $this->templateVersion);
+        }
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.papers.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('papers.total', 11)
+                ->where('papers.current_page', 1)
+                ->where('papers.last_page', 2)
+                ->has('papers.data', 10)
+                ->where('papers.data.0.title', 'Paginated generated paper 11')
+                ->where('papers.next_page_url', route('admin.papers.index', ['page' => 2])));
+
+        $this->get(route('admin.papers.index', ['page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('papers.current_page', 2)
+                ->has('papers.data', 1)
+                ->where('papers.prev_page_url', route('admin.papers.index', ['page' => 1]))
+                ->where('papers.next_page_url', null));
     }
 
     private function createUser(string $name, string $email, Role $role): User

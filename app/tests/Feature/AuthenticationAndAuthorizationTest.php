@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\ModeratorAccountActivated;
+use App\Notifications\ModeratorAccountRejected;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,43 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('component', 'Auth/Login');
+    }
+
+    public function test_moderator_approval_login_link_can_open_login_and_switch_accounts(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $admin = User::create([
+            'name' => 'switchaccountadmin',
+            'email' => 'switch.account.admin@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $admin->id, 'role_id' => $adminRole->id]);
+        $moderator = User::create([
+            'name' => 'approvedmoderator',
+            'email' => 'approved.moderator@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $moderator->id, 'role_id' => $moderatorRole->id]);
+
+        $this->actingAs($admin)
+            ->get('/login?switch_account=1', [
+                'X-Inertia' => 'true',
+                'X-Inertia-Version' => '',
+                'Accept' => 'application/json',
+            ])
+            ->assertOk()
+            ->assertJsonPath('component', 'Auth/Login')
+            ->assertJsonPath('props.switchAccount', true);
+
+        $this->post('/login/switch-account', [
+            'username' => $moderator->email,
+            'password' => 'CorrectPassword123!',
+        ])->assertRedirect('/moderator/assignments');
+
+        $this->assertAuthenticatedAs($moderator);
     }
 
     public function test_browser_auth_pages_redirect_to_the_next_frontend(): void
@@ -731,11 +769,60 @@ class AuthenticationAndAuthorizationTest extends TestCase
             $moderator,
             ModeratorAccountActivated::class,
             fn (ModeratorAccountActivated $notification, array $channels): bool => in_array('mail', $channels, true)
+                && $notification->toMail($moderator)->actionUrl === route('login', ['switch_account' => 1])
         );
         $this->assertDatabaseMissing('users', [
             'id' => $moderator->id,
             'status' => 'pending_activation',
         ]);
+    }
+
+    public function test_admin_can_reject_a_pending_moderator_application_and_notify_by_email(): void
+    {
+        Notification::fake();
+
+        $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
+        $moderatorRole = Role::firstOrCreate(['name' => 'moderator'], ['display_name' => 'Moderator']);
+        $admin = User::create([
+            'name' => 'moderatorrejectionadmin',
+            'email' => 'moderator.rejection.admin@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $admin->id, 'role_id' => $adminRole->id]);
+        $moderator = User::create([
+            'name' => 'rejectedmoderator',
+            'email' => 'rejected.moderator@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'pending_activation',
+        ]);
+        RoleAssignment::create(['user_id' => $moderator->id, 'role_id' => $moderatorRole->id]);
+
+        $this->actingAs($admin)
+            ->post("/admin/moderators/{$moderator->id}/reject")
+            ->assertRedirect('/admin/dashboard')
+            ->assertSessionHas('success', 'Moderator access request rejected and an email was sent.');
+
+        $this->assertSame('rejected', $moderator->fresh()->status);
+        Notification::assertSentTo(
+            $moderator,
+            ModeratorAccountRejected::class,
+            fn (ModeratorAccountRejected $notification, array $channels): bool => in_array('mail', $channels, true)
+                && $notification->toMail($moderator)->subject === 'Your EQMS Moderator access request was not approved'
+        );
+
+        $this->get('/admin/dashboard')
+            ->assertInertia(fn ($page) => $page->has('pendingModerators', 0));
+
+        $this->post('/logout');
+
+        $this->from('/login')->post('/login', [
+            'username' => 'rejected.moderator@example.edu',
+            'password' => 'CorrectPassword123!',
+        ])->assertSessionHasErrors([
+            'username' => 'Your Moderator access request was not approved. Please check your email for details.',
+        ]);
+        $this->assertGuest();
     }
 
     public function test_unauthenticated_requests_to_protected_routes_are_redirected_or_rejected(): void

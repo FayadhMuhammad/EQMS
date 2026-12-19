@@ -1,5 +1,5 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
 
 import { LecturerNavigation } from '@/components/lecturer/Navigation';
 import { useConfirmation } from '@/components/ConfirmationDialog';
@@ -11,6 +11,7 @@ import { formatMarks } from '@/lib/formatMarks';
 interface QuestionRow {
     id: number;
     status: string;
+    updatedAt: string | null;
     prompt: string | null;
     marks: string | null;
     difficulty: string | null;
@@ -31,7 +32,8 @@ interface QuestionRow {
 interface QuestionTypeGroup {
     name: string;
     questions: QuestionRow[];
-    hasUnreviewedQuestions: boolean;
+    hasUnseenActivity: boolean;
+    notificationVersion: string;
 }
 
 interface CourseQuestionGroup {
@@ -40,7 +42,8 @@ interface CourseQuestionGroup {
     title: string;
     questionGroups: QuestionTypeGroup[];
     count: number;
-    hasUnreviewedQuestions: boolean;
+    hasUnseenActivity: boolean;
+    notificationVersion: string;
 }
 
 interface FilterData {
@@ -60,6 +63,7 @@ interface PaginationLink {
 
 interface PageProps {
     [key: string]: unknown;
+    auth: { user: { id: number } | null };
     questions: {
         data: QuestionRow[];
         current_page: number;
@@ -123,11 +127,22 @@ function isNotYetReviewed(status: string): boolean {
     return status === 'draft' || status === 'pending';
 }
 
+function needsFolderNotification(status: string): boolean {
+    return ['draft', 'pending', 'revision_requested', 'rejected'].includes(status);
+}
+
+function getCourseFolderKey(courseGroup: Pick<CourseQuestionGroup, 'id'>): string {
+    return `course:${courseGroup.id ?? 'unavailable'}`;
+}
+
 export default function Index() {
     const { auth, questions, filters, courses, questionTypes, difficulties, topics, clos, flash } = usePage<PageProps>().props;
     const { confirm, dialog } = useConfirmation();
     const { data, setData, get, processing } = useForm(filters);
     const [submittingQuestionId, setSubmittingQuestionId] = useState<number | null>(null);
+    const [seenFolderNotifications, setSeenFolderNotifications] = useState<Record<string, string>>({});
+    const folderViewTimers = useRef(new Map<string, number>());
+    const userId = auth.user?.id ?? 0;
     const selectedCourse = courses.find((course) => String(course.id) === data.course_id);
     const visibleTopics = selectedCourse
         ? topics.filter((topic) => topic.courseId === selectedCourse.id)
@@ -135,31 +150,87 @@ export default function Index() {
     const visibleClos = selectedCourse
         ? clos.filter((clo) => clo.courseId === selectedCourse.id)
         : clos;
-    const courseGroups = questions.data.reduce<CourseQuestionGroup[]>((groups, question) => {
+    const courseGroups = useMemo(() => questions.data.reduce<CourseQuestionGroup[]>((groups, question) => {
         const courseId = question.course?.id ?? null;
         const code = question.course?.code ?? 'Unavailable';
         const title = question.course?.title ?? 'Course unavailable';
         let courseGroup = groups.find((group) => group.id === courseId && group.code === code && group.title === title);
         if (!courseGroup) {
-            courseGroup = { id: courseId, code, title, questionGroups: [], count: 0, hasUnreviewedQuestions: false };
+            courseGroup = {
+                id: courseId,
+                code,
+                title,
+                questionGroups: [],
+                count: 0,
+                hasUnseenActivity: false,
+                notificationVersion: '',
+            };
             groups.push(courseGroup);
         }
 
         const typeName = question.questionType || 'Uncategorized type';
         let typeGroup = courseGroup.questionGroups.find((group) => group.name === typeName);
         if (!typeGroup) {
-            typeGroup = { name: typeName, questions: [], hasUnreviewedQuestions: false };
+            typeGroup = { name: typeName, questions: [], hasUnseenActivity: false, notificationVersion: '' };
             courseGroup.questionGroups.push(typeGroup);
         }
         typeGroup.questions.push(question);
         courseGroup.count += 1;
-        if (isNotYetReviewed(question.status)) {
-            typeGroup.hasUnreviewedQuestions = true;
-            courseGroup.hasUnreviewedQuestions = true;
+        if (needsFolderNotification(question.status)) {
+            const activityVersion = `${question.id}:${question.status}:${question.updatedAt ?? ''}`;
+            typeGroup.hasUnseenActivity = true;
+            courseGroup.hasUnseenActivity = true;
+            typeGroup.notificationVersion = `${typeGroup.notificationVersion}|${activityVersion}`;
+            courseGroup.notificationVersion = `${courseGroup.notificationVersion}|${activityVersion}`;
         }
 
         return groups;
+    }, []), [questions.data]);
+
+    useEffect(() => {
+        const seen: Record<string, string> = {};
+        const loadSeenVersion = (folderKey: string) => {
+            const version = window.localStorage.getItem(`eqms-question-folder-seen:${userId}:${folderKey}`);
+            if (version) seen[folderKey] = version;
+        };
+
+        courseGroups.forEach((courseGroup) => {
+            const courseFolderKey = getCourseFolderKey(courseGroup);
+            loadSeenVersion(courseFolderKey);
+            courseGroup.questionGroups.forEach((typeGroup) => {
+                loadSeenVersion(`${courseFolderKey}:type:${typeGroup.name}`);
+            });
+        });
+        setSeenFolderNotifications(seen);
+    }, [courseGroups, userId]);
+
+    useEffect(() => () => {
+        folderViewTimers.current.forEach((timer) => window.clearTimeout(timer));
     }, []);
+
+    const handleFolderToggle = (
+        event: SyntheticEvent<HTMLDetailsElement>,
+        folderKey: string,
+        notificationVersion: string,
+    ) => {
+        const isOpen = event.currentTarget.open;
+        const existingTimer = folderViewTimers.current.get(folderKey);
+        if (existingTimer !== undefined) {
+            window.clearTimeout(existingTimer);
+            folderViewTimers.current.delete(folderKey);
+        }
+        if (!isOpen || !notificationVersion) return;
+
+        const timer = window.setTimeout(() => {
+            window.localStorage.setItem(
+                `eqms-question-folder-seen:${userId}:${folderKey}`,
+                notificationVersion,
+            );
+            setSeenFolderNotifications((current) => ({ ...current, [folderKey]: notificationVersion }));
+            folderViewTimers.current.delete(folderKey);
+        }, 1600);
+        folderViewTimers.current.set(folderKey, timer);
+    };
 
     const search = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -321,13 +392,17 @@ export default function Index() {
                     ) : (
                         <div className="space-y-3 p-3 sm:p-4">
                             {courseGroups.map((courseGroup) => (
-                                <details key={`${courseGroup.id ?? 'unknown'}-${courseGroup.code}-${courseGroup.title}`} className="group/course overflow-hidden rounded-lg border border-border bg-surface">
+                                <details
+                                    key={`${courseGroup.id ?? 'unknown'}-${courseGroup.code}-${courseGroup.title}`}
+                                    className="group/course overflow-hidden rounded-lg border border-border bg-surface"
+                                    onToggle={(event) => handleFolderToggle(event, getCourseFolderKey(courseGroup), courseGroup.notificationVersion)}
+                                >
                                     <summary className="flex cursor-pointer list-none items-center gap-3 bg-background px-4 py-3 hover:bg-background [&::-webkit-details-marker]:hidden">
-                                        {courseGroup.hasUnreviewedQuestions && (
+                                        {courseGroup.hasUnseenActivity && seenFolderNotifications[getCourseFolderKey(courseGroup)] !== courseGroup.notificationVersion && (
                                             <span
                                                 role="img"
-                                                aria-label="Contains questions not yet reviewed"
-                                                title="Contains questions not yet reviewed"
+                                                aria-label="Contains question activity you have not viewed"
+                                                title="Contains question activity you have not viewed"
                                                 className="size-2.5 shrink-0 rounded-full bg-danger ring-2 ring-background"
                                             />
                                         )}
@@ -344,13 +419,17 @@ export default function Index() {
                                     </summary>
                                     <div className="space-y-2 border-t border-border p-3 sm:p-4">
                                         {courseGroup.questionGroups.map((typeGroup) => (
-                                            <details key={typeGroup.name} className="group/type overflow-hidden rounded-md border border-border">
+                                            <details
+                                                key={typeGroup.name}
+                                                className="group/type overflow-hidden rounded-md border border-border"
+                                                onToggle={(event) => handleFolderToggle(event, `${getCourseFolderKey(courseGroup)}:type:${typeGroup.name}`, typeGroup.notificationVersion)}
+                                            >
                                                 <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 hover:bg-primary-tint/60 [&::-webkit-details-marker]:hidden">
-                                                    {typeGroup.hasUnreviewedQuestions && (
+                                                    {typeGroup.hasUnseenActivity && seenFolderNotifications[`${getCourseFolderKey(courseGroup)}:type:${typeGroup.name}`] !== typeGroup.notificationVersion && (
                                                         <span
                                                             role="img"
-                                                            aria-label="Contains questions not yet reviewed"
-                                                            title="Contains questions not yet reviewed"
+                                                            aria-label="Contains question activity you have not viewed"
+                                                            title="Contains question activity you have not viewed"
                                                             className="size-2.5 shrink-0 rounded-full bg-danger ring-2 ring-background"
                                                         />
                                                     )}
@@ -413,14 +492,7 @@ export default function Index() {
                                                                     <td className="break-words px-2.5 py-3.5 text-ink">{question.clo || <span className="text-muted-text">—</span>}</td>
                                                                     <td className="break-words px-2.5 py-3.5 text-ink">{question.isOwner ? 'You' : question.owner ?? 'Lecturer'}</td>
                                                                     <td className="whitespace-nowrap px-2 py-3.5">
-                                                                        <div className="flex flex-col items-start gap-1">
-                                                                            <div className="flex items-center gap-1 whitespace-nowrap">
-                                                                            <Link
-                                                                                href={`/lecturer/questions/${question.id}`}
-                                                                                className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                                                                            >
-                                                                                View
-                                                                            </Link>
+                                                                        <div className="flex items-center gap-1 whitespace-nowrap">
                                                                             {question.canEdit && (
                                                                                 <Button asChild variant="ghost" size="icon" className="size-7 rounded-md text-muted-text hover:bg-background hover:text-ink">
                                                                                     <Link href={`/lecturer/questions/${question.id}/edit`} aria-label={`Edit question ${question.questionNumber || question.id}`} title="Edit question">
@@ -445,23 +517,30 @@ export default function Index() {
                                                                                     </svg>
                                                                                 </Button>
                                                                             )}
-                                                                            </div>
                                                                             {question.canSubmit && (
                                                                             <Button
                                                                                 type="button"
                                                                                 variant="outline"
                                                                                 size="sm"
-                                                                                className="h-8 whitespace-nowrap px-2 text-xs"
+                                                                                className={`!min-h-0 h-6 rounded-md px-1.5 text-[10px] font-semibold shadow-none hover:shadow-none ${
+                                                                                    question.status === 'revision_requested' || question.status === 'rejected'
+                                                                                        ? 'border-warning/50 bg-warning-bg text-warning hover:border-warning hover:bg-warning hover:text-white'
+                                                                                        : 'border-primary/40 bg-primary-tint text-primary hover:bg-primary hover:text-white'
+                                                                                }`}
                                                                                 disabled={submittingQuestionId === question.id}
                                                                                 aria-label={question.status === 'revision_requested' || question.status === 'rejected' ? 'Resubmit question for review' : 'Submit question for review'}
                                                                                 title={question.status === 'revision_requested' || question.status === 'rejected' ? 'Resubmit question for review' : 'Submit question for review'}
                                                                                 onClick={() => submitQuestion(question)}
                                                                             >
-                                                                                {submittingQuestionId === question.id
-                                                                                    ? 'Sending...'
-                                                                                    : question.status === 'revision_requested' || question.status === 'rejected'
-                                                                                        ? 'Resubmit'
-                                                                                        : 'Submit for review'}
+                                                                                {submittingQuestionId === question.id ? 'Sending…' : question.status === 'revision_requested' || question.status === 'rejected' ? (
+                                                                                    <>
+                                                                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3">
+                                                                                            <path d="M20 7v5h-5" />
+                                                                                            <path d="M20 12a8 8 0 1 0 2.34 5.66" />
+                                                                                        </svg>
+                                                                                        Resubmit
+                                                                                    </>
+                                                                                ) : 'Submit for review'}
                                                                             </Button>
                                                                             )}
                                                                         </div>

@@ -161,6 +161,84 @@ class LecturerExamPaperPdfTest extends TestCase
                 ->where('papers.0.session', '2026/2027'));
     }
 
+    public function test_exam_paper_rejects_more_than_ten_questions_across_sections(): void
+    {
+        $role = Role::firstOrCreate(['name' => 'lecturer'], ['display_name' => 'Lecturer']);
+        $lecturer = User::create([
+            'name' => 'Question Limit Lecturer',
+            'email' => 'question.limit@example.edu',
+            'password' => Hash::make('CorrectPassword123!'),
+            'status' => 'active',
+        ]);
+        RoleAssignment::create(['user_id' => $lecturer->id, 'role_id' => $role->id]);
+        $course = Course::create(['code' => 'LIMIT101', 'title' => 'Question Limit Course']);
+        $template = app(TemplateService::class)->createTemplateDefinition(
+            [
+                'code' => 'QUESTION-LIMIT',
+                'name' => 'Question Limit Template',
+                'created_by' => $lecturer->id,
+            ],
+            [
+                'layout_settings_json' => app(TemplateLayoutSettings::class)->defaults(),
+                'created_by' => $lecturer->id,
+                'is_approved' => true,
+            ],
+        );
+
+        $questionRevisionIds = [];
+        for ($index = 1; $index <= 11; $index++) {
+            $question = app(QuestionService::class)->createQuestion(
+                ['course_id' => $course->id, 'author_id' => $lecturer->id, 'status' => 'approved'],
+                ['prompt_text' => "Question {$index}?", 'default_marks' => 1],
+            );
+            $questionRevisionIds[] = $question->current_revision_id;
+        }
+
+        $paperData = [
+            'details' => [
+                'courseId' => $course->id,
+                'examType' => 'FINAL EXAMINATION',
+                'semesterName' => '',
+                'session' => '',
+                'venue' => 'EXAMINATION HALL',
+                'date' => '2026-10-14',
+                'startTime' => '09:00',
+                'durationMinutes' => 120,
+                'answerInSpace' => true,
+                'templateDefinitionId' => $template->id,
+            ],
+            'sections' => [
+                [
+                    'title' => 'Section A',
+                    'instructions' => 'Answer all questions.',
+                    'questions' => array_map(
+                        fn (int $revisionId): array => ['questionRevisionId' => $revisionId],
+                        array_slice($questionRevisionIds, 0, 6),
+                    ),
+                ],
+                [
+                    'title' => 'Section B',
+                    'instructions' => 'Answer all questions.',
+                    'questions' => array_map(
+                        fn (int $revisionId): array => ['questionRevisionId' => $revisionId],
+                        array_slice($questionRevisionIds, 6),
+                    ),
+                ],
+            ],
+        ];
+
+        $this->actingAs($lecturer)
+            ->post(route('lecturer.exam-papers.store'), $paperData)
+            ->assertSessionHasErrors(['sections']);
+        $this->assertDatabaseCount('examinations', 0);
+
+        $paperData['sections'][1]['questions'] = array_slice($paperData['sections'][1]['questions'], 0, 4);
+        $this->actingAs($lecturer)
+            ->post(route('lecturer.exam-papers.store'), $paperData)
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('examinations', 1);
+    }
+
     public function test_lecturer_pdf_uses_the_saved_question_parts_and_latest_admin_template(): void
     {
         Storage::fake('local');

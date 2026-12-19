@@ -21,7 +21,7 @@ interface FlashProps {
 }
 
 export default function Login() {
-    const { flash } = usePage<{ flash: FlashProps }>().props;
+    const { flash, switchAccount = false } = usePage<{ flash: FlashProps; switchAccount?: boolean }>().props;
     const [showPassword, setShowPassword] = useState(false);
     const { t } = useLocale();
 
@@ -33,7 +33,7 @@ export default function Login() {
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        post('/login', {
+        post(switchAccount ? '/login/switch-account' : '/login', {
             onFinish: () => reset('password'),
         });
     };

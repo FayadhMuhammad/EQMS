@@ -51,11 +51,15 @@ class AuthController extends Controller
             return $redirect;
         }
 
-        if (Auth::check() && Auth::user()?->isActive()) {
+        $switchAccount = $request->boolean('switch_account');
+
+        if (! $switchAccount && Auth::check() && Auth::user()?->isActive()) {
             return redirect()->route($this->landingRoute(Auth::user()));
         }
 
-        return Inertia::render('Auth/Login');
+        return Inertia::render('Auth/Login', [
+            'switchAccount' => $switchAccount,
+        ]);
     }
 
     /**
@@ -103,7 +107,9 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'username' => $user->isPendingActivation()
                     ? 'Your account is awaiting moderator approval. We will email you once it is approved.'
-                    : 'Your account has been suspended. Please contact an administrator.',
+                    : ($user->status === 'rejected'
+                        ? 'Your Moderator access request was not approved. Please check your email for details.'
+                        : 'Your account has been suspended. Please contact an administrator.'),
             ]);
         }
 

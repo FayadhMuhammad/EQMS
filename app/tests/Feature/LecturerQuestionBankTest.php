@@ -172,7 +172,10 @@ class LecturerQuestionBankTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('questions.data.0.moderationFeedback.decision', 'revision_requested')
                 ->where('questions.data.0.moderationFeedback.comments', 'Please clarify the expected answer.')
-                ->where('questions.data.0.canSubmit', true));
+                ->where('questions.data.0.canSubmit', true)
+                ->where('workspaceNotifications.count', 1)
+                ->where('workspaceNotifications.items.0.title', 'Question revision requested')
+                ->where('workspaceNotifications.items.0.href', '/lecturer/questions/'.$question->id));
     }
 
     public function test_question_bank_statistics_count_only_the_signed_in_lecturers_questions_by_status(): void
