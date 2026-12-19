@@ -90,19 +90,25 @@ export default function Login() {
                             >
                                 {t('Username or Email')}
                             </Label>
-                            <Input
-                                id="username"
-                                name="username"
-                                type="text"
-                                autoComplete="username"
-                                required
-                                value={data.username}
-                                onChange={(event) => setData('username', event.target.value)}
-                                aria-invalid={Boolean(errors.username)}
-                                aria-describedby={errors.username ? 'username-error' : undefined}
-                                placeholder={t('Enter your username or email')}
-                                className="h-11 text-base"
-                            />
+                            <div data-auth-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                errors.username
+                                    ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
+                                    : 'border-border focus-within:border-primary'
+                            }`}>
+                                <Input
+                                    id="username"
+                                    name="username"
+                                    type="text"
+                                    autoComplete="username"
+                                    required
+                                    value={data.username}
+                                    onChange={(event) => setData('username', event.target.value)}
+                                    aria-invalid={Boolean(errors.username)}
+                                    aria-describedby={errors.username ? 'username-error' : undefined}
+                                    placeholder={t('Enter your username or email')}
+                                    className="h-11 min-w-0 rounded-none border-0 bg-transparent text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+                                />
+                            </div>
                             {errors.username ? (
                                 <p
                                     id="username-error"
@@ -121,10 +127,10 @@ export default function Login() {
                             >
                                 {t('Password')}
                             </Label>
-                            <div data-password-field className={`flex overflow-hidden rounded-xl border bg-background/80 transition-all focus-within:bg-surface focus-within:ring-4 focus-within:ring-primary/5 ${
+                            <div data-auth-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
                                 errors.password
                                     ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
-                                    : 'border-border/80 focus-within:border-input-border'
+                                    : 'border-border focus-within:border-primary'
                             }`}>
                                 <Input
                                     id="password"
@@ -136,7 +142,7 @@ export default function Login() {
                                     onChange={(event) => setData('password', event.target.value)}
                                     aria-invalid={Boolean(errors.password)}
                                     aria-describedby={errors.password ? 'password-error' : undefined}
-                                    className="h-11 min-w-0 rounded-none border-0 bg-transparent px-4 text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+                                    className="h-11 min-w-0 rounded-none border-0 bg-transparent text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
                                     placeholder={t('Enter your password')}
                                 />
                                 <PasswordVisibilityToggle

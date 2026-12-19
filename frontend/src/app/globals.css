@@ -3033,7 +3033,7 @@ main :is(section, article, aside, form)[class*="rounded-"]:is(
     [class*="bg-card"],
     [class*="bg-white"]
 ):not(
-    [data-password-field],
+    [data-auth-field],
     [class*="rounded-full"],
     .paper-document,
     .paper-document *,
@@ -3055,7 +3055,7 @@ main div[class*="rounded-"][class*="border"]:is(
     [class*="bg-card"],
     [class*="bg-white"]
 ):not(
-    [data-password-field],
+    [data-auth-field],
     [class*="rounded-full"],
     .paper-document,
     .paper-document *,
@@ -3162,7 +3162,7 @@ main table tbody tr:hover {
 }
 
 main :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-password-field] input),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-auth-field] input),
     select,
     textarea
 ) {
@@ -3175,29 +3175,29 @@ main :is(
 }
 
 main :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-password-field] input),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-auth-field] input),
     select,
     textarea
 ):hover:not(:disabled) {
     box-shadow: var(--field-relief-shadow-hover);
 }
 
-main [data-password-field] {
+main [data-auth-field] {
     box-shadow: var(--field-relief-shadow);
     transition: box-shadow 160ms ease;
 }
 
-main [data-password-field]:hover {
+main [data-auth-field]:hover {
     box-shadow: var(--field-relief-shadow-hover);
 }
 
-main [data-password-field]:focus-within {
+main [data-auth-field]:focus-within {
     box-shadow:
         var(--field-relief-shadow),
         0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
-main [data-password-field] input {
+main [data-auth-field] input {
     border-color: transparent;
     background-color: transparent;
     box-shadow: none;
@@ -3224,7 +3224,7 @@ main :is(input, select, textarea):focus-visible {
 }
 
 main :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-password-field] input),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-auth-field] input),
     select,
     textarea
 ):focus-visible {
@@ -3235,7 +3235,7 @@ main :is(
 }
 
 main :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-password-field] input),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-auth-field] input),
     select,
     textarea
 )[aria-invalid="true"] {
@@ -3246,7 +3246,7 @@ main :is(
 }
 
 main :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-password-field] input),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([data-auth-field] input),
     select,
     textarea
 )[aria-invalid="true"]:is(:hover, :focus-visible) {
@@ -3261,7 +3261,7 @@ main :is(button, a, input, select, textarea):focus-visible {
     outline-offset: 2px;
 }
 
-main [data-password-field] :is(input, button):focus-visible {
+main [data-auth-field] :is(input, button):focus-visible {
     outline: none;
 }
 

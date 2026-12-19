@@ -150,21 +150,27 @@ export default function Register() {
                                 >
                                     {t('Username')}
                                 </Label>
-                                <Input
-                                    id="register-username"
-                                    name="username"
-                                    type="text"
-                                    autoComplete="username"
-                                    required
-                                    value={data.username}
-                                    onChange={(event) => setData('username', event.target.value)}
-                                    aria-invalid={Boolean(errors.username)}
-                                    aria-describedby={
-                                        errors.username ? 'register-username-error' : undefined
-                                    }
-                                    placeholder={t('Choose a username')}
-                                    className="h-11 text-base"
-                                />
+                                <div data-auth-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                    errors.username
+                                        ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
+                                        : 'border-border focus-within:border-primary'
+                                }`}>
+                                    <Input
+                                        id="register-username"
+                                        name="username"
+                                        type="text"
+                                        autoComplete="username"
+                                        required
+                                        value={data.username}
+                                        onChange={(event) => setData('username', event.target.value)}
+                                        aria-invalid={Boolean(errors.username)}
+                                        aria-describedby={
+                                            errors.username ? 'register-username-error' : undefined
+                                        }
+                                        placeholder={t('Choose a username')}
+                                        className="h-11 min-w-0 rounded-none border-0 bg-transparent text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+                                    />
+                                </div>
                                 {errors.username ? (
                                     <p
                                         id="register-username-error"
@@ -183,21 +189,27 @@ export default function Register() {
                                 >
                                     {t('Email address')}
                                 </Label>
-                                <Input
-                                    id="register-email"
-                                    name="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                    value={data.email}
-                                    onChange={(event) => setData('email', event.target.value)}
-                                    aria-invalid={Boolean(errors.email)}
-                                    aria-describedby={
-                                        errors.email ? 'register-email-error' : undefined
-                                    }
-                                    placeholder={t('name@example.edu')}
-                                    className="h-11 text-base"
-                                />
+                                <div data-auth-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                    errors.email
+                                        ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
+                                        : 'border-border focus-within:border-primary'
+                                }`}>
+                                    <Input
+                                        id="register-email"
+                                        name="email"
+                                        type="email"
+                                        autoComplete="email"
+                                        required
+                                        value={data.email}
+                                        onChange={(event) => setData('email', event.target.value)}
+                                        aria-invalid={Boolean(errors.email)}
+                                        aria-describedby={
+                                            errors.email ? 'register-email-error' : undefined
+                                        }
+                                        placeholder={t('name@example.edu')}
+                                        className="h-11 min-w-0 rounded-none border-0 bg-transparent text-base shadow-none hover:border-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+                                    />
+                                </div>
                                 {errors.email ? (
                                     <p
                                         id="register-email-error"
@@ -216,8 +228,10 @@ export default function Register() {
                                 >
                                     {t('Password')}
                                 </Label>
-                                <div data-password-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
-                                    errors.password ? 'border-danger focus-within:border-danger' : 'border-border focus-within:border-primary'
+                                <div data-auth-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                    errors.password
+                                        ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
+                                        : 'border-border focus-within:border-primary'
                                 }`}>
                                     <Input
                                         id="register-password"
@@ -259,9 +273,9 @@ export default function Register() {
                                 >
                                     {t('Confirm password')}
                                 </Label>
-                                <div data-password-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
+                                <div data-auth-field className={`flex overflow-hidden rounded-xl border bg-surface transition-colors focus-within:ring-4 focus-within:ring-primary ${
                                     errors.password_confirmation
-                                        ? 'border-danger focus-within:border-danger'
+                                        ? 'border-danger focus-within:border-danger focus-within:ring-danger/5'
                                         : 'border-border focus-within:border-primary'
                                 }`}>
                                     <Input
