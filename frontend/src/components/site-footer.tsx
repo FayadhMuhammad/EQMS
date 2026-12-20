@@ -35,7 +35,7 @@ export function SiteFooter() {
                     <h2 id="footer-links-heading" className="text-sm font-semibold text-surface">{t('Explore EQMS')}</h2>
                     <ul className="mt-4 space-y-3 text-sm">
                         <li><a className="site-footer-link" href="#overview">{t('About the system')}</a></li>
-                        <li><a className="site-footer-link" href="#features">{t('How it works')}</a></li>
+                        <li><a className="site-footer-link" href="#how-it-works">{t('How it works')}</a></li>
                         <li><Link className="site-footer-link" href="/login" prefetch>{t('Sign in')}</Link></li>
                         <li><Link className="site-footer-link" href="/register" prefetch>{t('Lecturer registration')}</Link></li>
                     </ul>

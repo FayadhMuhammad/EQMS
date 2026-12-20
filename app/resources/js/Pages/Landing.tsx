@@ -172,7 +172,7 @@ export default function Landing() {
                     <nav aria-label={t('Main navigation')} className="landing-nav-links">
                         <ThemeToggle />
                         <a href="#overview" className="landing-nav-desktop-link">{t('About EQMS')}</a>
-                        <a href="#features" className="landing-nav-desktop-link">{t('How it works')}</a>
+                        <a href="#how-it-works" className="landing-nav-desktop-link">{t('How it works')}</a>
                         <Button asChild size="sm" className="landing-nav-sign-in">
                             <Link href="/login" prefetch>{t('Sign in')}</Link>
                         </Button>
@@ -317,7 +317,7 @@ export default function Landing() {
                 </div>
             </section>
 
-            <section className="landing-paper-flow">
+            <section id="how-it-works" className="landing-paper-flow">
                 <div className="landing-paper-flow-heading" data-scroll-reveal>
                     <h2>{t('How it works?')}</h2>
                 </div>
