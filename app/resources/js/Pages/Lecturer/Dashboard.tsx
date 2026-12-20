@@ -88,10 +88,10 @@ export default function Dashboard() {
 
                 <section aria-label="Workspace statistics" className="mt-5 overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--surface-shadow)]">
                     <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:gap-5 sm:p-5 lg:grid-cols-5">
-                        {workspaceStats.map((stat, index) => (
+                        {workspaceStats.map((stat) => (
                             <div
                                 key={stat.key}
-                                className={`min-w-0 pl-3 ${index === 0 ? '' : 'border-l-2 border-border'}`}
+                                className="min-w-0 border-l-2 border-border pl-3"
                             >
                                 <p className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{summary[stat.key]}</p>
                                 <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-text">{stat.label}</p>
