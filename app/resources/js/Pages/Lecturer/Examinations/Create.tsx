@@ -499,11 +499,12 @@ export default function Create() {
                                             {marksError && <p className="mt-1 text-sm text-danger" role="alert">{marksError}</p>}
                                         </div>
                                         <div className="min-w-0">
-                                            <Label htmlFor={`${question.id}-clo`}>CLO</Label>
+                                            <Label htmlFor={`${question.id}-clo`}>CLO <span aria-hidden="true">*</span></Label>
                                             <SelectField
                                                 id={`${question.id}-clo`}
                                                 containerClassName="mt-1.5"
                                                 className="h-10 px-2.5 pr-8 text-xs"
+                                                required
                                                 value={question.clo_id}
                                                 disabled={!selectedCourse || selectedCourse.clos.length === 0}
                                                 onChange={(event) => updateQuestion(question.id, (item) => ({ ...item, clo_id: event.target.value }))}
@@ -521,11 +522,12 @@ export default function Create() {
                                             )}
                                         </div>
                                         <div className="min-w-0">
-                                            <Label htmlFor={`${question.id}-topic`}>Topic</Label>
+                                            <Label htmlFor={`${question.id}-topic`}>Topic <span aria-hidden="true">*</span></Label>
                                             <SelectField
                                                 id={`${question.id}-topic`}
                                                 containerClassName="mt-1.5"
                                                 className="h-10 px-2.5 pr-8 text-xs"
+                                                required
                                                 value={question.topic_id}
                                                 disabled={!selectedCourse || selectedCourse.topics.length === 0}
                                                 onChange={(event) => updateQuestion(question.id, (item) => ({ ...item, topic_id: event.target.value }))}
@@ -543,11 +545,12 @@ export default function Create() {
                                             )}
                                         </div>
                                         <div className="min-w-0">
-                                            <Label htmlFor={`${question.id}-difficulty`}>Difficulty</Label>
+                                            <Label htmlFor={`${question.id}-difficulty`}>Difficulty <span aria-hidden="true">*</span></Label>
                                             <SelectField
                                                 id={`${question.id}-difficulty`}
                                                 containerClassName="mt-1.5"
                                                 className="h-10 px-2.5 pr-8 text-xs"
+                                                required
                                                 value={question.difficulty_level}
                                                 onChange={(event) => updateQuestion(question.id, (item) => ({ ...item, difficulty_level: event.target.value }))}
                                                 aria-invalid={Boolean(fieldError(errorMap, `questions.${index}.difficulty_level`))}
@@ -859,7 +862,7 @@ export default function Create() {
                             <Link href={editingQuestion ? `/lecturer/questions/${editingQuestion.id}` : '/lecturer/questions'}>Cancel</Link>
                         </Button>
                         <Button type="submit" disabled={processing || !data.course_id || questionTypes.length === 0} className="sm:min-w-36">
-                            {editingQuestion ? 'Submit revision' : 'Submit for review'}
+                            Save &amp; Submit
                         </Button>
                     </footer>
                     </div>
@@ -890,7 +893,7 @@ export default function Create() {
                         <div className="mt-6 flex justify-end gap-3">
                             <Button type="button" variant="outline" onClick={() => setConfirmingSave(false)}>Cancel</Button>
                             <Button type="button" disabled={processing} onClick={confirmSave}>
-                                {processing ? 'Submitting…' : editingQuestion ? 'Submit revision' : 'Submit questions'}
+                                {processing ? 'Submitting…' : 'Save & Submit'}
                             </Button>
                         </div>
                     </section>

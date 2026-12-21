@@ -383,6 +383,8 @@ class LecturerQuestionBankTest extends TestCase
                         'prompt_text' => '<p>Explain the concept.</p>',
                         'suggested_answer' => '<p>Sample answer.</p>',
                         'default_marks' => 5,
+                        'clo_id' => $this->clo->id,
+                        'topic_id' => $this->topic->id,
                         'difficulty_level' => 'Medium',
                         'options' => [],
                         'correct_option' => null,
@@ -416,6 +418,78 @@ class LecturerQuestionBankTest extends TestCase
         $this->assertSame($essay->id, $questions[1]->currentRevision->question_type_id);
         $this->assertSame('<p>Sample answer.</p>', $questions[1]->currentRevision->suggested_answer);
         $this->assertDatabaseCount('review_cases', 2);
+    }
+
+    public function test_question_builder_requires_clo_topic_and_difficulty_before_submission(): void
+    {
+        QuestionType::create(['code' => 'ESSAY', 'name' => 'Essay']);
+        $question = [
+            'type' => 'essay',
+            'prompt_text' => '<p>Explain the concept.</p>',
+            'default_marks' => 5,
+            'clo_id' => $this->clo->id,
+            'topic_id' => $this->topic->id,
+            'difficulty_level' => 'Medium',
+        ];
+
+        foreach (['clo_id', 'topic_id', 'difficulty_level'] as $requiredField) {
+            $questionWithoutField = $question;
+            unset($questionWithoutField[$requiredField]);
+
+            $this->actingAs($this->lecturer)
+                ->from('/lecturer/questions/create')
+                ->post('/lecturer/questions/drafts', [
+                    'department_id' => 'unassigned',
+                    'course_id' => $this->course->id,
+                    'questions' => [$questionWithoutField],
+                ])
+                ->assertRedirect('/lecturer/questions/create')
+                ->assertSessionHasErrors("questions.0.{$requiredField}");
+        }
+
+        $this->assertDatabaseCount('questions', 0);
+    }
+
+    public function test_question_builder_revision_requires_clo_topic_and_difficulty(): void
+    {
+        $type = QuestionType::create(['code' => 'ESSAY', 'name' => 'Essay']);
+        $question = app(\App\Services\QuestionService::class)->createQuestion(
+            ['course_id' => $this->course->id, 'author_id' => $this->lecturer->id, 'status' => 'draft'],
+            [
+                'question_type_id' => $type->id,
+                'prompt_text' => '<p>Original prompt.</p>',
+                'default_marks' => 5,
+                'difficulty_level' => 'Easy',
+            ],
+            [$this->clo->id],
+            [$this->topic->id],
+        );
+        $revision = [
+            'type' => 'essay',
+            'prompt_text' => '<p>Updated prompt.</p>',
+            'default_marks' => 6,
+            'clo_id' => $this->clo->id,
+            'topic_id' => $this->topic->id,
+            'difficulty_level' => 'Hard',
+        ];
+
+        foreach (['clo_id', 'topic_id', 'difficulty_level'] as $requiredField) {
+            $revisionWithoutField = $revision;
+            unset($revisionWithoutField[$requiredField]);
+
+            $this->actingAs($this->lecturer)
+                ->from("/lecturer/questions/{$question->id}/edit")
+                ->post("/lecturer/questions/{$question->id}/draft", [
+                    '_method' => 'put',
+                    'department_id' => 'unassigned',
+                    'course_id' => $this->course->id,
+                    'questions' => [$revisionWithoutField],
+                ])
+                ->assertSessionHasErrors("questions.0.{$requiredField}");
+        }
+
+        $this->assertDatabaseCount('question_revisions', 1);
+        $this->assertSame('draft', $question->fresh()->status);
     }
 
     public function test_question_builder_edit_submits_multiple_choice_changes_as_a_new_revision(): void
